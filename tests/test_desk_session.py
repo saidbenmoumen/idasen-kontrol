@@ -41,6 +41,14 @@ class FakeLink:
     def notify(self, uuid, data):
         self._subscribers[uuid](data)
 
+    def report(self, offset, speed=0):
+        self.frame = height_frame(offset, speed)
+        self.notify(HEIGHT, self.frame)
+
+    def rest_at(self, offset):
+        """Stand still without a notification, as the Desk does at rest."""
+        self.frame = height_frame(offset)
+
 
 class FakeTimers:
     def __init__(self):
@@ -90,6 +98,12 @@ class SessionTestCase(unittest.TestCase):
     def record(self, event):
         json.dumps(event)
         self.events.append(event)
+
+    def start(self):
+        self.session.start()
+        self.link.notify(CONFIGURATION, BASE_REPLY)
+        self.events.clear()
+        self.link.writes.clear()
 
 
 class StartTest(SessionTestCase):
@@ -148,6 +162,32 @@ class StartTest(SessionTestCase):
 
         self.assertEqual([event["event"] for event in self.events], ["desk", "height"])
         self.assertEqual(self.events[0]["base"], 620.0)
+
+
+class HeightTest(SessionTestCase):
+    def test_reports_the_height_and_that_the_desk_is_moving(self):
+        self.start()
+        self.link.report(1000, speed=-100)
+
+        self.assertEqual(self.events, [{"event": "height", "height": 725.0, "moving": True}])
+
+    def test_reports_the_desk_coming_to_rest(self):
+        self.start()
+        self.link.report(0, speed=0)
+
+        self.assertEqual(self.events, [{"event": "height", "height": 625.0, "moving": False}])
+
+    def test_ignores_a_frame_it_cannot_read(self):
+        self.start()
+        self.link.notify(HEIGHT, bytes.fromhex("e10200"))
+
+        self.assertEqual(self.events, [])
+
+    def test_reports_no_height_before_the_base_is_known(self):
+        self.session.start()
+        self.link.report(1000, speed=-100)
+
+        self.assertEqual(self.events, [])
 
 
 if __name__ == "__main__":
