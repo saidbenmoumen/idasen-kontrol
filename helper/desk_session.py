@@ -48,6 +48,8 @@ class DeskSession:
 
     def _glide(self, height):
         offset = desk_codec.clamp_offset(desk_codec.height_to_offset(height, self._base))
+        self._end_hold()
+        self._end_glide("cancelled")
         self._glide_target = offset
         self._emit(
             {

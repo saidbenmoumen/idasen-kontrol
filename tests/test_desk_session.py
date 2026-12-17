@@ -476,6 +476,49 @@ class GlideCancelTest(SessionTestCase):
         self.assertEqual(self.glide_events(), [self.STARTED, self.CANCELLED])
         self.assertEqual(self.link.writes, [STOP, GLIDE_STOP, UP])
 
+    def test_a_second_glide_cancels_the_first_and_starts(self):
+        self.glide()
+        self.session.command("glide 1100")
+        self.timers.advance(100)
+
+        self.assertEqual(
+            self.glide_events(),
+            [
+                self.STARTED,
+                self.CANCELLED,
+                {"event": "glide", "state": "started", "target": 1100.0},
+            ],
+        )
+        self.assertEqual(self.link.writes, [WAKE, STOP, target("8e12"), target("8e12")])
+
+    def test_release_leaves_a_glide_running(self):
+        self.glide()
+        self.session.command("release")
+        self.timers.advance(100)
+
+        self.assertEqual(self.glide_events(), [self.STARTED])
+        self.assertEqual(self.link.writes, [target("b603")])
+
+    def test_a_glide_takes_over_from_a_hold(self):
+        self.start()
+        self.session.command("hold up")
+        self.session.command("glide 720")
+        self.link.report(760, speed=300)
+        self.timers.advance(1000)
+
+        self.assertEqual(self.link.writes[:4], [UP, WAKE, STOP, target("b603")])
+        self.assertEqual(set(self.link.writes[4:]), {target("b603")})
+
+
+class NudgeDuringHoldTest(SessionTestCase):
+    def test_a_nudge_ends_a_hold(self):
+        self.start()
+        self.session.command("hold up")
+        self.session.command("nudge down")
+        self.timers.advance(5000)
+
+        self.assertEqual(self.link.writes, [UP, DOWN])
+
 
 if __name__ == "__main__":
     unittest.main()
