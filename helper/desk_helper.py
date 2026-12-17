@@ -23,6 +23,7 @@ that ends the run is its last line:
     {"event": "error", "reason": "bluetooth-unavailable"}
     {"event": "error", "reason": "not-paired", "address": "DE:AC:1F:C5:EE:08"}
     {"event": "error", "reason": "link-failed"}
+    {"event": "error", "reason": "internal"}
 
 Exit status: 0 for a discovery result and for a serve run that ended as
 described above, 1 for an error, 2 for "usage", 3 for "missing-binding".
@@ -32,6 +33,7 @@ import importlib
 import json
 import os
 import sys
+import traceback
 
 # Run as a script, only this file's own directory is importable.
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -49,12 +51,17 @@ EXIT_USAGE = 2
 EXIT_MISSING_BINDING = 3
 
 # What the BlueZ link imports, and the Arch package each comes from.
-BINDINGS = (("dbus.mainloop.glib", "python-dbus"), ("gi.repository", "python-gobject"))
+BINDINGS = (("dbus.mainloop.glib", "python-dbus"), ("gi.repository.GLib", "python-gobject"))
 
 
 def emit(event):
-    sys.stdout.write(json.dumps(event) + "\n")
-    sys.stdout.flush()
+    try:
+        sys.stdout.write(json.dumps(event) + "\n")
+        sys.stdout.flush()
+    except BrokenPipeError:
+        # The shell is gone and the end of input follows. Until then events
+        # go nowhere, and so does the interpreter's last flush.
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
 
 
 def missing_packages():
@@ -71,8 +78,7 @@ def missing_packages():
 class Serve:
     def __init__(self, bluez_link, desk):
         self._desk = desk
-        self._loop = bluez_link.Loop(self._on_link_error)
-        self._link = None
+        self._loop = bluez_link.Loop()
         self._session = None
         self._status = EXIT_OK
 
@@ -84,7 +90,6 @@ class Serve:
         return self._status
 
     def _on_ready(self, link):
-        self._link = link
         self._session = DeskSession(link, self._loop, emit)
         self._session.start()
 
@@ -101,30 +106,19 @@ class Serve:
             self._session.close()
         self._loop.stop()
 
-    def _on_lost(self):
-        self._abandon()
-        emit({"event": "disconnected"})
-        self._loop.stop()
-
-    def _on_link_error(self, error):
-        print(f"the Desk did not take a call: {error}", file=sys.stderr)
-        # A call that fails as the Desk drops is a disconnect, not a fault.
-        if not self._desk.reachable():
-            self._on_lost()
-            return
-        self._abandon()
-        emit({"event": "error", "reason": "link-failed"})
-        self._status = EXIT_ERROR
-        self._loop.stop()
-
-    def _abandon(self):
-        # Closing the session ends a Glide for the shell; the writes that
-        # would stop the Desk are dropped, and it stops by itself within
-        # about a second of the last move or target.
-        if self._link is not None:
-            self._link.abandon()
+    def _on_lost(self, fault):
+        # The link is shut, so closing the session writes nothing; it ends a
+        # Glide for the shell. The Desk stops by itself within about a
+        # second of the last move or target it was sent.
         if self._session is not None:
             self._session.close()
+        if fault is None:
+            emit({"event": "disconnected"})
+        else:
+            print(f"lost the Desk: {fault}", file=sys.stderr)
+            emit({"event": "error", "reason": "link-failed"})
+            self._status = EXIT_ERROR
+        self._loop.stop()
 
 
 def main(arguments):
@@ -148,7 +142,9 @@ def main(arguments):
         return EXIT_ERROR
 
     if address is None:
-        found = desk and {"address": desk.address, "name": desk.name, "connected": desk.connected}
+        found = None
+        if desk is not None:
+            found = {"address": desk.address, "name": desk.name, "connected": desk.connected}
         emit({"event": "discovery", "desk": found})
         return EXIT_OK
     if desk is None:
@@ -157,11 +153,14 @@ def main(arguments):
     return Serve(bluez_link, desk).run()
 
 
-if __name__ == "__main__":
+def run(arguments):
     try:
-        status = main(sys.argv[1:])
-    except BrokenPipeError:
-        # Nobody is reading; keep the interpreter's final flush quiet too.
-        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
-        status = EXIT_ERROR
-    sys.exit(status)
+        return main(arguments)
+    except Exception:
+        traceback.print_exc()
+        emit({"event": "error", "reason": "internal"})
+        return EXIT_ERROR
+
+
+if __name__ == "__main__":
+    sys.exit(run(sys.argv[1:]))

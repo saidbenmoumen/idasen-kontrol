@@ -9,8 +9,8 @@ only once they are known to be there.
                                   as BlueZ knew them when the Desk was found
     desk.watch(loop, on_ready, on_lost)
                                   hand over a link once the Desk can be used,
-                                  and say when it is gone
-    Loop(on_link_error)           the main loop; also a DeskSession's timers
+                                  and say when it no longer can
+    Loop()                        the main loop; also a DeskSession's timers
 
 Nothing here polls: the loop sleeps until BlueZ signals, a timer is due, or
 input arrives.
@@ -32,20 +32,18 @@ _ADAPTER = "org.bluez.Adapter1"
 _DEVICE = "org.bluez.Device1"
 _CHARACTERISTIC = "org.bluez.GattCharacteristic1"
 
+# The Desk answers within two connection intervals, about 0.1 s. Every call
+# to it blocks the loop, so one it never answers must not block for long.
+_DESK_CALL_TIMEOUT_S = 5
+
+# Below BlueZ's signals and input. A timer whose callback outlasts its
+# interval is due again at once, and would otherwise let through only one
+# signal for each time it runs.
+_TIMER_PRIORITY = GLib.PRIORITY_DEFAULT_IDLE
+
 
 class BluetoothUnavailable(Exception):
     """BlueZ cannot be reached, or the machine has no Bluetooth adapter."""
-
-
-class LinkError(Exception):
-    """A call to the Desk failed."""
-
-
-def _desk_call(method, *arguments):
-    try:
-        return method(*arguments)
-    except dbus.DBusException as error:
-        raise LinkError(str(error)) from error
 
 
 class Bluez:
@@ -96,9 +94,15 @@ class Desk:
         self._lost = False
 
     def watch(self, loop, on_ready, on_lost):
-        """Call on_ready(link) once the Desk's services can be used, and
-        on_lost() once it is no longer connected, which may come first.
-        Either may be called before this returns."""
+        """Call on_ready(link) once the Desk's services can be used, which
+        may be before this returns.
+
+        Call on_lost(fault) once the Desk can no longer be used, which may
+        come first: fault is None when the Desk is not connected, and
+        otherwise describes a call it did not take while connected. It is
+        called from the loop, never from inside a call on the link. By then
+        the link drops every write and reads nothing.
+        """
         self._loop = loop
         self._on_ready = on_ready
         self._on_lost = on_lost
@@ -109,17 +113,18 @@ class Desk:
             bus_name=_BLUEZ,
             path=self._path,
         )
-        loop.guard(self._on_first_look)()
-
-    def reachable(self):
-        """Whether BlueZ still holds the Desk's services open, asked afresh."""
+        self._bus.watch_name_owner(_BLUEZ, loop.guard(self._on_bluez_owner))
         try:
-            return bool(self._properties.Get(_DEVICE, "ServicesResolved"))
-        except dbus.DBusException:
-            return False
+            now = self._properties.GetAll(_DEVICE)
+        except dbus.DBusException as error:
+            self._lose(str(error))
+            return
+        self._on_properties(_DEVICE, now, [])
 
-    def _on_first_look(self):
-        self._on_properties(_DEVICE, _desk_call(self._properties.GetAll, _DEVICE), [])
+    def _on_bluez_owner(self, owner):
+        # BlueZ takes its connections with it and signals nothing.
+        if not owner:
+            self._lose(None)
 
     def _on_properties(self, interface, changed, invalidated):
         if interface != _DEVICE or self._lost:
@@ -130,113 +135,126 @@ class Desk:
         if (connected is not None and not connected) or (
             self._link is not None and resolved is not None and not resolved
         ):
-            self._lost = True
-            self._on_lost()
+            self._lose(None)
         elif resolved and self._link is None:
             self._link = self._open_link()
             self._on_ready(self._link)
 
     def _open_link(self):
         characteristics = {}
-        for path, interfaces in _desk_call(_managed_objects, self._bus).items():
+        try:
+            objects = _managed_objects(self._bus)
+        except dbus.DBusException:
+            # The link's first call reports it.
+            objects = {}
+        for path, interfaces in objects.items():
             characteristic = interfaces.get(_CHARACTERISTIC)
             if characteristic is not None and path.startswith(self._path + "/"):
                 characteristics[str(characteristic["UUID"]).lower()] = dbus.Interface(
                     self._bus.get_object(_BLUEZ, path), _CHARACTERISTIC
                 )
-        return BluezLink(self._bus, self._loop, self.name, self.address, characteristics)
+        return BluezLink(self, self._bus, self._loop, characteristics, self._on_failed_call)
+
+    def _on_failed_call(self, fault):
+        # A call that fails as the Desk drops is a disconnect, not a fault.
+        try:
+            resolved = bool(self._properties.Get(_DEVICE, "ServicesResolved"))
+        except dbus.DBusException:
+            resolved = False
+        self._lose(fault if resolved else None)
+
+    def _lose(self, fault):
+        if self._lost:
+            return
+        self._lost = True
+        if self._link is not None:
+            self._link.shut()
+        self._loop.soon(self._on_lost, fault)
 
 
 class BluezLink:
-    """The link a DeskSession reaches the Desk through."""
+    """The link a DeskSession reaches the Desk through.
 
-    def __init__(self, bus, loop, name, address, characteristics):
-        self.name = name
-        self.address = address
+    A call the Desk does not take never raises into the session, which could
+    not recover from it: the link shuts instead, and the Desk's watcher is
+    told.
+    """
+
+    def __init__(self, desk, bus, loop, characteristics, on_failed_call):
+        self.name = desk.name
+        self.address = desk.address
         self._bus = bus
         self._loop = loop
         self._characteristics = characteristics
+        self._on_failed_call = on_failed_call
         self._read_echoes = {}
-        self._abandoned = False
+        self._is_shut = False
 
     def write(self, uuid, data):
-        if self._abandoned:
-            return
         # Acknowledged by the Desk before the call returns, so the stops
         # written at the end of input have arrived when the helper exits.
-        _desk_call(
-            self._characteristic(uuid).WriteValue,
+        self._call(
+            uuid,
+            "WriteValue",
             dbus.Array([dbus.Byte(byte) for byte in data], signature="y"),
             {"type": "request"},
         )
 
     def read(self, uuid):
-        value = bytes(_desk_call(self._characteristic(uuid).ReadValue, {}))
+        value = self._call(uuid, "ReadValue", {})
+        if value is None:
+            return b""
+        value = bytes(value)
         self._read_echoes[uuid] = value
         return value
 
     def subscribe(self, uuid, callback):
-        characteristic = self._characteristic(uuid)
-
         def on_properties(interface, changed, invalidated):
-            if "Value" not in changed:
+            if "Value" not in changed or self._is_shut:
                 return
             value = bytes(changed["Value"])
             # BlueZ announces the result of a read the same way as a
-            # notification; that one is not news.
-            if self._read_echoes.get(uuid) == value:
-                del self._read_echoes[uuid]
-                return
-            callback(value)
+            # notification, and the session has that result already.
+            if self._read_echoes.pop(uuid, None) != value:
+                callback(value)
 
-        self._bus.add_signal_receiver(
-            self._loop.guard(on_properties),
-            dbus_interface=_PROPERTIES,
-            signal_name="PropertiesChanged",
-            bus_name=_BLUEZ,
-            path=characteristic.object_path,
-        )
-        _desk_call(characteristic.StartNotify)
+        characteristic = self._characteristics.get(uuid)
+        if characteristic is not None:
+            self._bus.add_signal_receiver(
+                self._loop.guard(on_properties),
+                dbus_interface=_PROPERTIES,
+                signal_name="PropertiesChanged",
+                bus_name=_BLUEZ,
+                path=characteristic.object_path,
+            )
+        self._call(uuid, "StartNotify")
 
-    def abandon(self):
-        """The Desk is out of reach: drop every write from now on."""
-        self._abandoned = True
+    def shut(self):
+        self._is_shut = True
 
-    def _characteristic(self, uuid):
+    def _call(self, uuid, method, *arguments):
+        if self._is_shut:
+            return None
+        characteristic = self._characteristics.get(uuid)
+        if characteristic is None:
+            self._on_failed_call(f"the Desk has no characteristic {uuid}")
+            return None
         try:
-            return self._characteristics[uuid]
-        except KeyError:
-            raise LinkError(f"the Desk has no characteristic {uuid}") from None
-
-
-class _Timer:
-    def __init__(self, ms, callback, repeating):
-        self._callback = callback
-        self._repeating = repeating
-        self._cancelled = False
-        self._source = GLib.timeout_add(ms, self._on_due)
-
-    def _on_due(self):
-        self._callback()
-        # A callback may cancel its own timer, which removes the source.
-        return self._repeating and not self._cancelled
-
-    def cancel(self):
-        self._cancelled = True
-        GLib.source_remove(self._source)
+            return getattr(characteristic, method)(*arguments, timeout=_DESK_CALL_TIMEOUT_S)
+        except dbus.DBusException as error:
+            self._on_failed_call(f"{method} on {uuid}: {error}")
+            return None
 
 
 class Loop:
     """A GLib main loop that runs callbacks until one of them stops it.
 
-    Every callback it runs is guarded: a LinkError goes to on_link_error,
-    any other exception stops the loop and is raised again by run(), and
-    nothing runs once the loop has been stopped.
+    Every callback it runs is guarded: an exception stops the loop and is
+    raised again by run(), and nothing runs once the loop has been stopped.
     """
 
-    def __init__(self, on_link_error):
+    def __init__(self):
         self._loop = GLib.MainLoop()
-        self._on_link_error = on_link_error
         self._stopped = False
         self._failure = None
 
@@ -245,24 +263,38 @@ class Loop:
             if self._stopped:
                 return
             try:
-                try:
-                    callback(*arguments)
-                except LinkError as error:
-                    self._on_link_error(error)
+                callback(*arguments)
             except Exception as error:
                 self._failure = error
                 self.stop()
 
         return guarded
 
+    def soon(self, callback, *arguments):
+        """Call before anything else the loop has to do."""
+        GLib.idle_add(self.guard(callback), *arguments, priority=GLib.PRIORITY_HIGH)
+
     def after(self, ms, callback):
-        return _Timer(ms, self.guard(callback), repeating=False)
+        callback = self.guard(callback)
+
+        def on_due():
+            callback()
+            return GLib.SOURCE_REMOVE
+
+        return GLib.timeout_add(ms, on_due, priority=_TIMER_PRIORITY)
 
     def every(self, ms, callback):
-        return _Timer(ms, self.guard(callback), repeating=True)
+        callback = self.guard(callback)
+
+        def on_due():
+            callback()
+            # GLib ignores this when the callback cancelled its own timer.
+            return GLib.SOURCE_CONTINUE
+
+        return GLib.timeout_add(ms, on_due, priority=_TIMER_PRIORITY)
 
     def cancel(self, timer):
-        timer.cancel()
+        GLib.source_remove(timer)
 
     def read_lines(self, descriptor, on_line, on_end):
         """Call on_line(text) for each complete line read from the
@@ -277,6 +309,8 @@ class Loop:
             except OSError:
                 chunk = b""
             if not chunk:
+                # A last line without its newline may be cut short, and half
+                # a Height is another Height: it is dropped.
                 on_end()
                 return GLib.SOURCE_REMOVE
             pending.extend(chunk)
@@ -300,7 +334,8 @@ class Loop:
             callback()
             return GLib.SOURCE_CONTINUE
 
-        GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGTERM, on_signal)
+        for number in (signal.SIGINT, signal.SIGTERM):
+            GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, number, on_signal)
 
     def run(self):
         if not self._stopped:
