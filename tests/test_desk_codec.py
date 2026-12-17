@@ -73,6 +73,24 @@ class HeightTest(unittest.TestCase):
         self.assertEqual(desk_codec.offset_to_height(0), 620.0)
         self.assertEqual(desk_codec.offset_to_height(737), 693.7)
 
+    def test_offset_is_the_height_above_the_base_in_tenths_of_a_millimetre(self):
+        self.assertEqual(desk_codec.height_to_offset(698.7, 625.0), 737)
+
+    def test_lowest_height_is_offset_zero(self):
+        self.assertEqual(desk_codec.height_to_offset(625.0, 625.0), 0)
+
+    def test_offset_uses_the_fallback_base(self):
+        self.assertEqual(desk_codec.height_to_offset(693.7), 737)
+
+    def test_offset_is_a_whole_number_of_steps(self):
+        offset = desk_codec.height_to_offset(1127.3, 625.0)
+        self.assertEqual(offset, 5023)
+        self.assertIsInstance(offset, int)
+
+    def test_height_outside_the_travel_is_left_for_the_clamp(self):
+        self.assertEqual(desk_codec.height_to_offset(600.0, 625.0), -250)
+        self.assertEqual(desk_codec.height_to_offset(1300.0, 625.0), 6750)
+
 
 if __name__ == "__main__":
     unittest.main()

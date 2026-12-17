@@ -20,6 +20,10 @@ def offset_to_height(offset, base_mm=FALLBACK_BASE_MM):
     return (round(base_mm * 10) + offset) / 10
 
 
+def height_to_offset(height_mm, base_mm=FALLBACK_BASE_MM):
+    return round((height_mm - base_mm) * 10)
+
+
 def clamp_offset(offset):
     return max(0, min(MAX_OFFSET, offset))
 
