@@ -441,6 +441,23 @@ class GlideTest(SessionTestCase):
         self.assertEqual(self.link.writes[-1], target("e102"))
 
 
+class GlideStallTest(SessionTestCase):
+    STARTED = {"event": "glide", "state": "started", "target": 720.0}
+    STALLED = {"event": "glide", "state": "stalled", "target": 720.0}
+
+    def test_wakes_the_desk_again_after_a_second_at_rest_away_from_the_target(self):
+        self.start()
+        self.session.command("glide 720")
+        self.timers.advance(900)
+        self.assertEqual(self.link.writes, [WAKE, STOP] + [target("b603")] * 10)
+
+        self.link.writes.clear()
+        self.timers.advance(100)
+
+        self.assertEqual(self.link.writes, [WAKE, STOP, target("b603")])
+        self.assertEqual(self.glide_events(), [self.STARTED])
+
+
 class GlideCancelTest(SessionTestCase):
     STARTED = {"event": "glide", "state": "started", "target": 720.0}
     CANCELLED = {"event": "glide", "state": "cancelled", "target": 720.0}

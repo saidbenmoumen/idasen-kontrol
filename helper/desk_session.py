@@ -5,6 +5,7 @@ HOLD_REPEAT_MS = 200
 HOLD_LAPSE_MS = 500
 GLIDE_REPEAT_MS = 100
 ARRIVAL_TOLERANCE = 5
+STALL_MS = 1000
 
 _MOVES = {"up": desk_codec.MOVE_UP, "down": desk_codec.MOVE_DOWN}
 
@@ -21,6 +22,7 @@ class DeskSession:
         self._hold_lapse = None
         self._glide_target = None
         self._glide_repeat = None
+        self._glide_rest_ms = 0
         self._frame = None
         self._frame_is_fresh = False
 
@@ -58,10 +60,10 @@ class DeskSession:
                 "target": desk_codec.offset_to_height(offset, self._base),
             }
         )
-        self._link.write(desk_codec.MOVE_CHARACTERISTIC, desk_codec.MOVE_WAKE)
-        self._link.write(desk_codec.MOVE_CHARACTERISTIC, desk_codec.MOVE_STOP)
+        self._wake()
         self._write_glide_target()
         self._frame_is_fresh = False
+        self._glide_rest_ms = 0
         self._glide_repeat = self._timers.every(GLIDE_REPEAT_MS, self._on_glide_tick)
 
     def _on_glide_tick(self):
@@ -70,11 +72,22 @@ class DeskSession:
             self._read_height()
         self._frame_is_fresh = False
         offset, speed = self._frame
-        if speed == 0 and abs(offset - self._glide_target) <= ARRIVAL_TOLERANCE:
+        if speed != 0:
+            self._glide_rest_ms = 0
+        elif abs(offset - self._glide_target) <= ARRIVAL_TOLERANCE:
             self._halt()
             self._end_glide("arrived")
+            return
         else:
-            self._write_glide_target()
+            self._glide_rest_ms += GLIDE_REPEAT_MS
+            if self._glide_rest_ms >= STALL_MS:
+                self._glide_rest_ms = 0
+                self._wake()
+        self._write_glide_target()
+
+    def _wake(self):
+        self._link.write(desk_codec.MOVE_CHARACTERISTIC, desk_codec.MOVE_WAKE)
+        self._link.write(desk_codec.MOVE_CHARACTERISTIC, desk_codec.MOVE_STOP)
 
     def _end_glide(self, state):
         if self._glide_target is None:
