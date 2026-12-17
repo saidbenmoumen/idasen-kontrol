@@ -197,6 +197,15 @@ function cleanPackages(packages) {
   return out
 }
 
+// Puts the values in a translated string's %1, %2 and so on, each as it is:
+// a Desk's name, or the Slot name a key binding passed, may hold a "%1".
+function fillText(template, values) {
+  return String(template).replace(/%([1-9])/g, function (placeholder, number) {
+    var value = values[number - 1]
+    return value === undefined ? placeholder : String(value)
+  })
+}
+
 function helperStopped() {
   helperRunning = helperReady = false
   state.heightMm = 0

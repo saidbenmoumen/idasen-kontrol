@@ -165,7 +165,7 @@ Validate the checkout, not the symlink: `omarchy plugin validate` refuses a path
 tests/run
 ```
 
-runs the Python tests of the helper under `/usr/bin/python3`, the Node tests of the Slot model, and `omarchy plugin validate`. They need neither a Desk nor the two Python packages.
+runs the Python tests of the helper under `/usr/bin/python3`, the Node tests of the Slot model and of the text the store cleans, and `omarchy plugin validate`. They need neither a Desk nor the two Python packages.
 
 ```bash
 tests/look --list

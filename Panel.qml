@@ -40,8 +40,8 @@ Panel {
     }
     var name = deskName !== "" ? deskName : strings.t("desk.name")
     if (heightMm <= 0) return name
-    // The name goes in last: it is the Desk's to choose, and may hold a "%1".
-    return strings.t("bar.connected").arg(Commons.I18n.formatNumber(Math.round(heightMm / 10))).arg(name)
+    var centimetres = Commons.I18n.formatNumber(Math.round(heightMm / 10))
+    return DeskStore.fillText(strings.t("bar.connected"), [centimetres, name])
   }
 
   readonly property string icon: "󱈹"
@@ -73,7 +73,7 @@ Panel {
     // The name is whatever the binding passed: it is cut to a length, and
     // goes in the headline, which notifications show as plain text.
     var headline = reason === "unknown-slot"
-      ? strings.t("notify.unknownSlot").arg(DeskStore.cleanText(slotName))
+      ? DeskStore.fillText(strings.t("notify.unknownSlot"), [DeskStore.cleanText(slotName)])
       : strings.t("notify.notConnected")
     Util.execArgv(["omarchy-notification-send", "-g", icon, headline])
     return reason
