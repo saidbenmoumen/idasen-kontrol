@@ -75,10 +75,13 @@ class DeskSession:
             self._write_glide_target()
 
     def _end_glide(self, state):
+        if self._glide_target is None:
+            return False
         target = desk_codec.offset_to_height(self._glide_target, self._base)
         self._timers.cancel(self._glide_repeat)
         self._glide_target = self._glide_repeat = None
         self._emit({"event": "glide", "state": state, "target": target})
+        return True
 
     def _halt(self):
         self._link.write(desk_codec.MOVE_CHARACTERISTIC, desk_codec.MOVE_STOP)
@@ -91,6 +94,7 @@ class DeskSession:
 
     def _stop(self):
         self._end_hold()
+        self._end_glide("cancelled")
         self._halt()
 
     def _release(self):

@@ -441,5 +441,25 @@ class GlideTest(SessionTestCase):
         self.assertEqual(self.link.writes[-1], target("e102"))
 
 
+class GlideCancelTest(SessionTestCase):
+    STARTED = {"event": "glide", "state": "started", "target": 720.0}
+    CANCELLED = {"event": "glide", "state": "cancelled", "target": 720.0}
+
+    def glide(self):
+        self.start()
+        self.session.command("glide 720")
+        self.link.report(760, speed=300)
+        self.timers.advance(100)
+        self.link.writes.clear()
+
+    def test_stop_cancels_a_glide(self):
+        self.glide()
+        self.session.command("stop")
+        self.timers.advance(5000)
+
+        self.assertEqual(self.glide_events(), [self.STARTED, self.CANCELLED])
+        self.assertEqual(self.link.writes, [STOP, GLIDE_STOP])
+
+
 if __name__ == "__main__":
     unittest.main()
