@@ -12,7 +12,6 @@ CursorSurface {
   required property QtObject strings
   // Untrusted: typed by the user, or read from the state file.
   property string name: ""
-  // Millimetres.
   property real heightMm: 0
   // "" or the digit key that stands for this row.
   property string keyText: ""
