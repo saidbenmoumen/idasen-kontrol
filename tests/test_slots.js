@@ -91,3 +91,57 @@ test("a Slot is found by name ignoring case and surrounding spaces", () => {
   assert.equal(SlotModel.findSlot(slots, ""), null);
   assert.equal(SlotModel.findSlot([], "Sit"), null);
 });
+
+test("renaming a Slot leaves its Height alone", () => {
+  const slots = [{ name: "Sit", heightMm: 720 }, { name: "Stand", heightMm: 1100 }];
+  assert.deepEqual(plain(SlotModel.renameSlot(slots, "sit", "  Work ")), [
+    { name: "Work", heightMm: 720 },
+    { name: "Stand", heightMm: 1100 },
+  ]);
+  assert.deepEqual(plain(SlotModel.renameSlot(slots, "Sit", "SIT")), [
+    { name: "SIT", heightMm: 720 },
+    { name: "Stand", heightMm: 1100 },
+  ]);
+});
+
+test("renaming a Slot to an unusable name, or an unknown Slot, changes nothing", () => {
+  const slots = [{ name: "Sit", heightMm: 720 }, { name: "Stand", heightMm: 1100 }];
+  const unchanged = [{ name: "Sit", heightMm: 720 }, { name: "Stand", heightMm: 1100 }];
+  assert.deepEqual(plain(SlotModel.renameSlot(slots, "Sit", "stand")), unchanged);
+  assert.deepEqual(plain(SlotModel.renameSlot(slots, "Sit", "  ")), unchanged);
+  assert.deepEqual(plain(SlotModel.renameSlot(slots, "Perch", "Work")), unchanged);
+});
+
+test("setting a Slot's Height keeps its name and re-orders the list", () => {
+  const slots = [{ name: "Sit", heightMm: 720 }, { name: "Stand", heightMm: 1100 }];
+  assert.deepEqual(plain(SlotModel.setSlotHeight(slots, " SIT", 1200.5)), [
+    { name: "Stand", heightMm: 1100 },
+    { name: "Sit", heightMm: 1200.5 },
+  ]);
+});
+
+test("setting an unusable Height, or an unknown Slot's Height, changes nothing", () => {
+  const slots = [{ name: "Sit", heightMm: 720 }, { name: "Stand", heightMm: 1100 }];
+  const unchanged = [{ name: "Sit", heightMm: 720 }, { name: "Stand", heightMm: 1100 }];
+  assert.deepEqual(plain(SlotModel.setSlotHeight(slots, "Sit", Infinity)), unchanged);
+  assert.deepEqual(plain(SlotModel.setSlotHeight(slots, "Sit", null)), unchanged);
+  assert.deepEqual(plain(SlotModel.setSlotHeight(slots, "Perch", 900)), unchanged);
+});
+
+test("deleting a Slot removes only that Slot", () => {
+  const slots = [
+    { name: "Sit", heightMm: 720 },
+    { name: "Perch", heightMm: 900 },
+    { name: "Stand", heightMm: 1100 },
+  ];
+  assert.deepEqual(plain(SlotModel.deleteSlot(slots, " perch ")), [
+    { name: "Sit", heightMm: 720 },
+    { name: "Stand", heightMm: 1100 },
+  ]);
+  assert.deepEqual(plain(SlotModel.deleteSlot(slots, "Lie down")), [
+    { name: "Sit", heightMm: 720 },
+    { name: "Perch", heightMm: 900 },
+    { name: "Stand", heightMm: 1100 },
+  ]);
+  assert.deepEqual(plain(SlotModel.deleteSlot([{ name: "Sit", heightMm: 720 }], "Sit")), []);
+});

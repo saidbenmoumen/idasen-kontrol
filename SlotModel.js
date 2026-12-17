@@ -51,3 +51,25 @@ function findSlot(slots, name) {
   var index = indexOfName(slots, name)
   return index === -1 ? null : { name: slots[index].name, heightMm: slots[index].heightMm }
 }
+
+function renameSlot(slots, name, newName) {
+  var out = sortedSlots(slots)
+  var index = indexOfName(out, name)
+  if (index !== -1 && validateName(out, newName, name) === "") out[index].name = cleanName(newName)
+  return out
+}
+
+function setSlotHeight(slots, name, heightMm) {
+  var out = sortedSlots(slots)
+  var index = indexOfName(out, name)
+  if (index === -1 || !isHeight(heightMm)) return out
+  out[index].heightMm = heightMm
+  return sortedSlots(out)
+}
+
+function deleteSlot(slots, name) {
+  var out = sortedSlots(slots)
+  var index = indexOfName(out, name)
+  if (index !== -1) out.splice(index, 1)
+  return out
+}
