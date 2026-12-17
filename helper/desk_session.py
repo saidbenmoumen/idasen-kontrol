@@ -2,6 +2,7 @@ from helper import desk_codec
 
 BASE_QUERY_WAIT_MS = 1000
 HOLD_REPEAT_MS = 200
+HOLD_LAPSE_MS = 500
 
 _MOVES = {"up": desk_codec.MOVE_UP, "down": desk_codec.MOVE_DOWN}
 
@@ -15,6 +16,7 @@ class DeskSession:
         self._base_wait = None
         self._hold = None
         self._hold_repeat = None
+        self._hold_lapse = None
 
     def start(self):
         self._link.subscribe(desk_codec.CONFIGURATION_CHARACTERISTIC, self._on_configuration)
@@ -35,16 +37,31 @@ class DeskSession:
             self._hold_on(words[1])
 
     def _release(self):
-        self._timers.cancel(self._hold_repeat)
-        self._hold = self._hold_repeat = None
-        self._link.write(desk_codec.MOVE_CHARACTERISTIC, desk_codec.MOVE_STOP)
+        if self._end_hold():
+            self._link.write(desk_codec.MOVE_CHARACTERISTIC, desk_codec.MOVE_STOP)
 
     def _hold_on(self, direction):
-        if self._hold == direction:
-            return
-        self._hold = direction
-        self._move(direction)
-        self._hold_repeat = self._timers.every(HOLD_REPEAT_MS, lambda: self._move(direction))
+        if self._hold != direction:
+            self._end_hold()
+            self._hold = direction
+            self._move(direction)
+            self._hold_repeat = self._timers.every(HOLD_REPEAT_MS, lambda: self._move(direction))
+        else:
+            self._timers.cancel(self._hold_lapse)
+        self._hold_lapse = self._timers.after(HOLD_LAPSE_MS, self._on_hold_lapse)
+
+    def _on_hold_lapse(self):
+        self._hold_lapse = None
+        self._release()
+
+    def _end_hold(self):
+        if self._hold is None:
+            return False
+        self._timers.cancel(self._hold_repeat)
+        if self._hold_lapse is not None:
+            self._timers.cancel(self._hold_lapse)
+        self._hold = self._hold_repeat = self._hold_lapse = None
+        return True
 
     def _move(self, direction):
         self._link.write(desk_codec.MOVE_CHARACTERISTIC, _MOVES[direction])

@@ -233,6 +233,63 @@ class HoldTest(SessionTestCase):
 
         self.assertEqual(self.link.writes, [DOWN, DOWN, STOP])
 
+    def test_release_without_a_hold_writes_nothing(self):
+        self.start()
+        self.session.command("release")
+
+        self.assertEqual(self.link.writes, [])
+
+    def test_stops_when_the_heartbeat_lapses(self):
+        self.start()
+        self.session.command("hold up")
+        self.timers.advance(499)
+        self.assertNotIn(STOP, self.link.writes)
+
+        self.timers.advance(1)
+        self.assertEqual(self.link.writes, [UP, UP, UP, STOP])
+
+        self.timers.advance(5000)
+        self.assertEqual(self.link.writes, [UP, UP, UP, STOP])
+
+    def test_a_heartbeat_postpones_the_lapse(self):
+        self.start()
+        self.session.command("hold up")
+        self.timers.advance(400)
+        self.session.command("hold up")
+        self.timers.advance(499)
+        self.assertNotIn(STOP, self.link.writes)
+
+        self.timers.advance(1)
+        self.assertEqual(self.link.writes[-1], STOP)
+
+    def test_release_after_a_lapse_writes_nothing_more(self):
+        self.start()
+        self.session.command("hold up")
+        self.timers.advance(500)
+        self.link.writes.clear()
+        self.session.command("release")
+
+        self.assertEqual(self.link.writes, [])
+
+    def test_a_hold_after_a_lapse_moves_again(self):
+        self.start()
+        self.session.command("hold up")
+        self.timers.advance(500)
+        self.link.writes.clear()
+        self.session.command("hold up")
+        self.timers.advance(200)
+
+        self.assertEqual(self.link.writes, [UP, UP])
+
+    def test_changing_direction_moves_the_other_way_at_once(self):
+        self.start()
+        self.session.command("hold up")
+        self.timers.advance(100)
+        self.session.command("hold down")
+        self.timers.advance(200)
+
+        self.assertEqual(self.link.writes, [UP, DOWN, DOWN])
+
 
 if __name__ == "__main__":
     unittest.main()
