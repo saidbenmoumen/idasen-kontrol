@@ -383,8 +383,11 @@ function stop() {
   return send("stop")
 }
 
-// The name is matched ignoring case and surrounding spaces.
+// The name is matched ignoring case and surrounding spaces. Before the state
+// file has been read no Slot is known yet, which is not to say that there is
+// none of that name.
 function glideToSlot(name) {
+  if (!stateLoaded) return "not-connected"
   var slot = SlotModel.findSlot(state.slots, name)
   if (!slot) return "unknown-slot"
   return send("glide " + slot.heightMm.toFixed(1))
