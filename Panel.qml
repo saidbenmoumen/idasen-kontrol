@@ -2,6 +2,7 @@ import QtQuick
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
+import "DeskStore.js" as DeskStore
 
 Panel {
   id: root
@@ -37,10 +38,17 @@ Panel {
     return strings.t("bar.connected").arg(Commons.I18n.formatNumber(Math.round(heightMm / 10))).arg(name)
   }
 
+  readonly property QtObject strings: Translations { directory: Qt.resolvedUrl("i18n") }
+
   implicitWidth: button.implicitWidth
   implicitHeight: button.implicitHeight
 
-  Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
+  // Pairing is the Bluetooth panel's job. A plugin may only summon its own
+  // panel through the bar, so this one is asked for the way a key binding
+  // would.
+  function openBluetooth() {
+    if (!previewMode) Util.execArgv(["omarchy-shell", "shell", "summon", "omarchy.bluetooth"])
+  }
 
   DeskStoreMember {
     id: store
@@ -67,10 +75,30 @@ Panel {
     contentWidth: panel.fittedContentWidth(Style.space(320))
     contentHeight: panel.fittedContentHeight(panel.loadedContentHeight)
 
-    content: PanelKeyCatcher {
+    content: DeskView {
       anchors.fill: parent
+      strings: root.strings
+      panelOpen: root.opened
+      deskPaired: root.deskPaired
+      deskConnected: root.deskConnected
+      deskConnecting: root.deskConnecting
+      deskName: root.deskName
+      heightMm: root.heightMm
+      deskMoving: root.deskMoving
+      glideState: root.glideState
+      glideTargetMm: root.glideTargetMm
+      holdRepeatMs: DeskStore.HOLD_REPEAT_MS
+      foreground: root.bar ? root.bar.foreground : Commons.Color.foreground
+      fontFamily: root.bar ? root.bar.fontFamily : Style.font.family
       onCloseRequested: root.close()
       onTabRequested: function(direction) { root.switchPanel(direction) }
+      onPairRequested: root.openBluetooth()
+      onConnectRequested: DeskStore.connect()
+      onDisconnectRequested: DeskStore.disconnect()
+      onNudgeRequested: function(direction) { DeskStore.nudge(direction) }
+      onHoldRequested: function(direction) { DeskStore.hold(direction) }
+      onReleaseRequested: DeskStore.release()
+      onStopRequested: DeskStore.stop()
     }
   }
 }
