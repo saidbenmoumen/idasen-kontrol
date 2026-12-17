@@ -25,6 +25,8 @@ that ends the run is its last line:
     {"event": "error", "reason": "link-failed"}
     {"event": "error", "reason": "internal"}
 
+Before "internal" ends a serve run, any movement is stopped.
+
 Exit status: 0 for a discovery result and for a serve run that ended as
 described above, 1 for an error, 2 for "usage", 3 for "missing-binding".
 """
@@ -85,9 +87,22 @@ class Serve:
     def run(self):
         self._loop.on_terminate(self._on_end_of_input)
         self._loop.read_lines(sys.stdin.fileno(), self._on_line, self._on_end_of_input)
-        self._desk.watch(self._loop, self._on_ready, self._on_lost)
-        self._loop.run()
+        try:
+            self._desk.watch(self._loop, self._on_ready, self._on_lost)
+            self._loop.run()
+        except Exception:
+            # Whatever went wrong, the Desk is told to stop on the way out.
+            self._stop_desk()
+            raise
         return self._status
+
+    def _stop_desk(self):
+        if self._session is None:
+            return
+        try:
+            self._session.close()
+        except Exception:
+            traceback.print_exc()
 
     def _on_ready(self, link):
         self._session = DeskSession(link, self._loop, emit)
