@@ -145,3 +145,55 @@ test("deleting a Slot removes only that Slot", () => {
   ]);
   assert.deepEqual(plain(SlotModel.deleteSlot([{ name: "Sit", heightMm: 720 }], "Sit")), []);
 });
+
+test("the current Slot is the one at the live Height", () => {
+  const slots = [{ name: "Sit", heightMm: 720 }, { name: "Stand", heightMm: 1100 }];
+  assert.deepEqual(plain(SlotModel.currentSlot(slots, 1100)), { name: "Stand", heightMm: 1100 });
+  assert.equal(SlotModel.currentSlot(slots, 900), null);
+  assert.equal(SlotModel.currentSlot([], 900), null);
+});
+
+test("the current Slot matches up to exactly 5 mm away and no further", () => {
+  const slots = [{ name: "Perch", heightMm: 900 }];
+  const perch = { name: "Perch", heightMm: 900 };
+  assert.deepEqual(plain(SlotModel.currentSlot(slots, 903)), perch);
+  assert.deepEqual(plain(SlotModel.currentSlot(slots, 905)), perch);
+  assert.deepEqual(plain(SlotModel.currentSlot(slots, 895)), perch);
+  assert.equal(SlotModel.currentSlot(slots, 905.1), null);
+  assert.equal(SlotModel.currentSlot(slots, 894.9), null);
+});
+
+test("the current Slot is the nearest when several are within 5 mm", () => {
+  const slots = [
+    { name: "Low", heightMm: 896 },
+    { name: "Mid", heightMm: 901 },
+    { name: "High", heightMm: 904 },
+  ];
+  assert.deepEqual(plain(SlotModel.currentSlot(slots, 900)), { name: "Mid", heightMm: 901 });
+  assert.deepEqual(plain(SlotModel.currentSlot(slots, 903)), { name: "High", heightMm: 904 });
+  assert.deepEqual(plain(SlotModel.currentSlot(slots, 898)), { name: "Low", heightMm: 896 });
+});
+
+test("the lower Slot is current when two are equally near", () => {
+  const slots = [{ name: "Low", heightMm: 898 }, { name: "High", heightMm: 902 }];
+  assert.deepEqual(plain(SlotModel.currentSlot(slots, 900)), { name: "Low", heightMm: 898 });
+  const unordered = [{ name: "High", heightMm: 902 }, { name: "Low", heightMm: 898 }];
+  assert.deepEqual(plain(SlotModel.currentSlot(unordered, 900)), { name: "Low", heightMm: 898 });
+});
+
+test("the 5 mm boundary holds at the Desk's 0.1 mm resolution", () => {
+  // 1024.4 - 1019.4 is 5.000000000000114 in floating point.
+  const slots = [{ name: "Stand", heightMm: 1019.4 }];
+  const stand = { name: "Stand", heightMm: 1019.4 };
+  assert.deepEqual(plain(SlotModel.currentSlot(slots, 1024.4)), stand);
+  assert.deepEqual(plain(SlotModel.currentSlot(slots, 1014.4)), stand);
+  assert.equal(SlotModel.currentSlot(slots, 1024.5), null);
+  assert.equal(SlotModel.currentSlot(slots, 1014.3), null);
+});
+
+test("there is no current Slot while the live Height is unknown", () => {
+  const slots = [{ name: "Sit", heightMm: 720 }];
+  assert.equal(SlotModel.currentSlot(slots, undefined), null);
+  assert.equal(SlotModel.currentSlot(slots, null), null);
+  assert.equal(SlotModel.currentSlot(slots, NaN), null);
+});

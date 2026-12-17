@@ -1,6 +1,7 @@
 .pragma library
 
 var MAX_NAME_LENGTH = 24
+var CURRENT_TOLERANCE_MM = 5
 
 function cleanName(name) {
   return String(name === undefined || name === null ? "" : name).trim()
@@ -72,4 +73,21 @@ function deleteSlot(slots, name) {
   var index = indexOfName(out, name)
   if (index !== -1) out.splice(index, 1)
   return out
+}
+
+// The nearest Slot within the tolerance of the live Height, or null. Distances
+// are compared in whole tenths of a millimetre, the Desk's resolution, so that
+// float error cannot push a Slot exactly at the tolerance outside it.
+function currentSlot(slots, heightMm) {
+  if (!isHeight(heightMm)) return null
+  var ordered = sortedSlots(slots)
+  var nearest = null
+  var nearestTenths = CURRENT_TOLERANCE_MM * 10
+  for (var i = 0; i < ordered.length; i++) {
+    var tenths = Math.round(Math.abs(ordered[i].heightMm - heightMm) * 10)
+    if (tenths > nearestTenths || (nearest !== null && tenths === nearestTenths)) continue
+    nearest = ordered[i]
+    nearestTenths = tenths
+  }
+  return nearest
 }
