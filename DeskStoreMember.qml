@@ -29,7 +29,9 @@ Item {
   // [{ name, heightMm }], lowest first.
   property var slots: []
   property bool stayDisconnected: false
-  // "", or the reason of the error that last ended the helper.
+  // "", or the reason of the error that last ended the helper. It is
+  // forgotten when the Desk connects or disconnects, except for
+  // "missing-binding", which stays, with the packages to install.
   property string helperError: ""
   property var missingPackages: []
 
