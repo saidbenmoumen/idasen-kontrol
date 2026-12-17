@@ -31,10 +31,17 @@ class DeskSession:
         words = line.split()
         if words == ["release"]:
             self._release()
+        elif words == ["stop"]:
+            self._stop()
         elif words[0] == "nudge":
             self._move(words[1])
         elif words[0] == "hold":
             self._hold_on(words[1])
+
+    def _stop(self):
+        self._end_hold()
+        self._link.write(desk_codec.MOVE_CHARACTERISTIC, desk_codec.MOVE_STOP)
+        self._link.write(desk_codec.GLIDE_CHARACTERISTIC, desk_codec.GLIDE_STOP)
 
     def _release(self):
         if self._end_hold():

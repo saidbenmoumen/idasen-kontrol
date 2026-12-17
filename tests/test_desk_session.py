@@ -291,5 +291,21 @@ class HoldTest(SessionTestCase):
         self.assertEqual(self.link.writes, [UP, DOWN, DOWN])
 
 
+class StopTest(SessionTestCase):
+    def test_stops_the_desk_whatever_it_is_doing(self):
+        self.start()
+        self.session.command("stop")
+
+        self.assertEqual(self.link.writes, [STOP, GLIDE_STOP])
+
+    def test_ends_a_hold(self):
+        self.start()
+        self.session.command("hold up")
+        self.session.command("stop")
+        self.timers.advance(5000)
+
+        self.assertEqual(self.link.writes, [UP, STOP, GLIDE_STOP])
+
+
 if __name__ == "__main__":
     unittest.main()
