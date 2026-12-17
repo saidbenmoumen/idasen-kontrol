@@ -197,3 +197,53 @@ test("there is no current Slot while the live Height is unknown", () => {
   assert.equal(SlotModel.currentSlot(slots, null), null);
   assert.equal(SlotModel.currentSlot(slots, NaN), null);
 });
+
+test("the stored form is a JSON array of name and Height in millimetres", () => {
+  const slots = [
+    { name: "Stand", heightMm: 1100.5, highlighted: true },
+    { name: "Sit", heightMm: 720 },
+  ];
+  assert.equal(JSON.stringify(SlotModel.slotsToStored(slots)),
+    '[{"name":"Sit","heightMm":720},{"name":"Stand","heightMm":1100.5}]');
+  assert.equal(JSON.stringify(SlotModel.slotsToStored([])), "[]");
+});
+
+test("stored Slots are read back, lowest first", () => {
+  const stored = JSON.parse('[{"name":"Stand","heightMm":1100.5},{"name":"Sit","heightMm":720}]');
+  assert.deepEqual(plain(SlotModel.slotsFromStored(stored)), [
+    { name: "Sit", heightMm: 720 },
+    { name: "Stand", heightMm: 1100.5 },
+  ]);
+});
+
+test("missing or malformed stored data reads as no Slots", () => {
+  [undefined, null, "", "not json", "{", 42, true, {}, { name: "Sit", heightMm: 720 }, "null", "7"]
+    .forEach(stored => {
+      assert.deepEqual(plain(SlotModel.slotsFromStored(stored)), [], JSON.stringify(stored));
+    });
+});
+
+test("partly bad stored data yields only the valid Slots", () => {
+  const stored = [
+    { name: "Stand", heightMm: 1100 },
+    null,
+    "Sit",
+    7,
+    [],
+    {},
+    { name: "No height" },
+    { heightMm: 800 },
+    { name: "", heightMm: 800 },
+    { name: "   ", heightMm: 800 },
+    { name: 12, heightMm: 800 },
+    { name: "abcdefghijklmnopqrstuvwxy", heightMm: 800 },
+    { name: "Text height", heightMm: "800" },
+    { name: "Null height", heightMm: null },
+    { name: "  Sit ", heightMm: 720, extra: true },
+    { name: "STAND", heightMm: 1000 },
+  ];
+  assert.deepEqual(plain(SlotModel.slotsFromStored(stored)), [
+    { name: "Sit", heightMm: 720 },
+    { name: "Stand", heightMm: 1100 },
+  ]);
+});

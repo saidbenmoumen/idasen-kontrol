@@ -91,3 +91,21 @@ function currentSlot(slots, heightMm) {
   }
   return nearest
 }
+
+function slotsToStored(slots) {
+  return sortedSlots(slots)
+}
+
+// Never throws: anything that is not a list reads as no Slots, and entries
+// that are not valid Slots are dropped. Of two entries sharing a name, the
+// first is kept.
+function slotsFromStored(stored) {
+  if (!Array.isArray(stored)) return []
+  var out = []
+  for (var i = 0; i < stored.length; i++) {
+    var entry = stored[i]
+    if (!entry || typeof entry.name !== "string") continue
+    out = addSlot(out, entry.name, entry.heightMm)
+  }
+  return out
+}
