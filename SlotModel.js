@@ -23,3 +23,21 @@ function validateName(slots, name, editingName) {
   if (clash !== -1 && clash !== indexOfName(slots, editingName)) return "taken"
   return ""
 }
+
+// Lowest Height first. Equal Heights keep their order by index, because the
+// shell's JS engine does not promise a stable Array.sort.
+function sortedSlots(slots) {
+  var rows = []
+  for (var i = 0; i < slots.length; i++)
+    rows.push({ index: i, slot: { name: slots[i].name, heightMm: slots[i].heightMm } })
+  rows.sort(function (a, b) {
+    return a.slot.heightMm - b.slot.heightMm || a.index - b.index
+  })
+  var out = []
+  for (var j = 0; j < rows.length; j++) out.push(rows[j].slot)
+  return out
+}
+
+function addSlot(slots, name, heightMm) {
+  return sortedSlots(slots.concat([{ name: cleanName(name), heightMm: heightMm }]))
+}
