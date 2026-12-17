@@ -31,7 +31,8 @@ var FINAL_ERRORS = ["usage", "missing-binding", "bluetooth-unavailable", "not-pa
 var GLIDE_STATES = ["started", "arrived", "cancelled", "stalled"]
 var ADDRESS = /^[0-9A-F]{2}(:[0-9A-F]{2}){5}$/i
 var MAX_LINE_LENGTH = 1024
-var MAX_NAME_LENGTH = 64
+// Of a Desk's name, a package's name and the Slot name in a notification.
+var MAX_TEXT_LENGTH = 64
 var MAX_PACKAGES = 8
 // The panel shows a package's name in a command to type.
 var PACKAGE = /^[a-z0-9][a-z0-9@._+-]*$/
@@ -186,14 +187,14 @@ function evaluate() {
 
 function cleanText(text) {
   return String(text === undefined || text === null ? "" : text)
-    .replace(/[\u0000-\u001f\u007f]+/g, " ").trim().slice(0, MAX_NAME_LENGTH)
+    .replace(/[\u0000-\u001f\u007f]+/g, " ").trim().slice(0, MAX_TEXT_LENGTH)
 }
 
 function cleanPackages(packages) {
   var out = []
   if (!Array.isArray(packages)) return out
   for (var i = 0; i < packages.length && out.length < MAX_PACKAGES; i++)
-    if (typeof packages[i] === "string" && packages[i].length <= MAX_NAME_LENGTH && PACKAGE.test(packages[i])) out.push(packages[i])
+    if (typeof packages[i] === "string" && packages[i].length <= MAX_TEXT_LENGTH && PACKAGE.test(packages[i])) out.push(packages[i])
   return out
 }
 
