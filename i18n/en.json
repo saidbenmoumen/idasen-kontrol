@@ -1,3 +1,7 @@
 {
-  "bar.tooltip": "Desk"
+  "desk.name": "Desk",
+  "bar.notPaired": "No desk paired",
+  "bar.disconnected": "Desk disconnected",
+  "bar.connecting": "Connecting to the desk…",
+  "bar.connected": "%2 · %1 cm"
 }
