@@ -2,6 +2,7 @@ import QtQuick
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
+import "SlotModel.js" as SlotModel
 
 // The panel's body: the Desk and its state on top, and under it the view for
 // that state. It is given the Desk's state as plain properties and asks for
@@ -11,6 +12,11 @@ import qs.Ui
 // down control, key or button, becomes a Nudge or a Hold: see MoveGesture.
 // A focus scope, so that it still counts as focused while a field inside it
 // has the keyboard.
+//
+// A Slot is added and edited in a form that takes the place of the Slots.
+// What the form asks for is answered with formAnswered(). The form is thrown
+// away, with what was typed, when the panel closes and when the Desk is no
+// longer connected.
 FocusScope {
   id: view
 
@@ -28,13 +34,22 @@ FocusScope {
   property string glideState: ""
   property real glideTargetMm: 0
   property int holdRepeatMs: 200
+  // [{ name, heightMm }], lowest first. The names are untrusted.
+  property var slots: []
   property color foreground: Commons.Color.foreground
   property color accent: Commons.Color.accent
+  property color urgent: Commons.Color.urgent
   property string fontFamily: Style.font.family
 
-  // Set while a form with a name field is open. The arrow keys still move
-  // the Desk; the letters and Space are the field's.
-  property bool formMode: false
+  // "" or the form that is open, "add" or "edit"; then the name of the Slot
+  // being edited, and what the name field starts with.
+  property string form: ""
+  property string formSlot: ""
+  property string formName: ""
+
+  // While a form is open the arrow keys still move the Desk; the letters,
+  // the digits and Space are the name field's.
+  readonly property bool formMode: deskConnected && form !== ""
 
   readonly property bool canMove: deskConnected && heightMm > 0
   readonly property bool gliding: deskConnected && glideState === "started"
@@ -56,10 +71,49 @@ FocusScope {
   signal holdRequested(string direction)
   signal releaseRequested()
   signal stopRequested()
+  signal glideRequested(string slotName)
+  // Save the live Height as a new Slot.
+  signal addSlotRequested(string name)
+  // Rename a Slot, and move it to the live Height when asked to.
+  signal editSlotRequested(string slotName, string newName, bool useCurrentHeight)
+  signal deleteSlotRequested(string slotName)
+
+  function openAddForm() {
+    formSlot = formName = ""
+    form = "add"
+  }
+
+  function openEditForm(slotName) {
+    if (!SlotModel.findSlot(slots, slotName)) return
+    formSlot = formName = slotName
+    form = "edit"
+  }
+
+  function closeForm() {
+    if (form === "") return
+    var focused = activeFocus
+    form = ""
+    // The name field had the keyboard.
+    if (focused) forceActiveFocus()
+  }
+
+  // The answer to what the form asked for: "" when it was done, which closes
+  // the form, or the reason it was not.
+  function formAnswered(problem) {
+    if (problem === "") closeForm()
+    else if (formLoader.item) formLoader.item.refused = true
+  }
 
   function stop() {
     gesture.cancel()
     stopRequested()
+  }
+
+  // A press still under way would cancel the Glide with its next heartbeat.
+  function glide(slotName) {
+    if (!canMove) return
+    gesture.cancel()
+    glideRequested(slotName)
   }
 
   function moveKeyDirection(key) {
@@ -80,7 +134,12 @@ FocusScope {
   // A key let go somewhere else is never heard of here, so a press ends with
   // whatever takes the keyboard or the panel away.
   onActiveFocusChanged: if (!activeFocus) gesture.cancel()
-  onPanelOpenChanged: if (!panelOpen) gesture.cancel()
+  onPanelOpenChanged: {
+    if (panelOpen) return
+    gesture.cancel()
+    closeForm()
+  }
+  onDeskConnectedChanged: if (!deskConnected) closeForm()
   onFormModeChanged: gesture.cancel()
 
   Keys.priority: Keys.BeforeItem
@@ -92,15 +151,20 @@ FocusScope {
       if (!event.isAutoRepeat) gesture.press(direction, event.key)
       event.accepted = true
     } else if (event.key === Qt.Key_Escape) {
-      closeRequested()
+      if (formMode) closeForm()
+      else closeRequested()
       event.accepted = true
     } else if (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) {
-      tabRequested((event.modifiers & Qt.ShiftModifier) || event.key === Qt.Key_Backtab ? -1 : 1)
+      // Not out of a form: going to the next panel would throw it away.
+      if (!formMode) tabRequested((event.modifiers & Qt.ShiftModifier) || event.key === Qt.Key_Backtab ? -1 : 1)
       event.accepted = true
     } else if (formMode) {
       return
     } else if (deskConnected && event.key === Qt.Key_Space) {
       if (!event.isAutoRepeat) stop()
+      event.accepted = true
+    } else if (deskConnected && event.key >= Qt.Key_1 && event.key <= Qt.Key_9) {
+      if (!event.isAutoRepeat && event.key - Qt.Key_1 < slots.length) glide(slots[event.key - Qt.Key_1].name)
       event.accepted = true
     } else if (!deskConnected && (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space)) {
       if (!event.isAutoRepeat) activate()
@@ -189,6 +253,7 @@ FocusScope {
       heightMm: view.heightMm
       deskMoving: view.deskMoving || view.gliding
       heldDirection: gesture.direction
+      formMode: view.formMode
       foreground: view.foreground
       accent: view.accent
       fontFamily: view.fontFamily
@@ -196,6 +261,55 @@ FocusScope {
       onMoveReleased: gesture.lift("pointer")
       onMoveCanceled: gesture.cancel()
       onStopRequested: view.stop()
+    }
+
+    PanelSeparator {
+      visible: view.deskConnected
+      foreground: view.foreground
+    }
+
+    SlotList {
+      width: parent.width
+      visible: view.deskConnected && !view.formMode
+      strings: view.strings
+      slots: view.slots
+      heightMm: view.heightMm
+      foreground: view.foreground
+      accent: view.accent
+      fontFamily: view.fontFamily
+      onGlideRequested: function(slotName) { view.glide(slotName) }
+      onAddRequested: view.openAddForm()
+      onEditRequested: function(slotName) { view.openEditForm(slotName) }
+    }
+
+    // Built anew each time, so nothing of one form is left for the next.
+    Loader {
+      id: formLoader
+      width: parent.width
+      active: view.formMode
+      visible: active
+      onLoaded: {
+        item.name = view.formName
+        item.takeKeyboard()
+      }
+
+      sourceComponent: SlotForm {
+        strings: view.strings
+        slots: view.slots
+        slotName: view.formSlot
+        heightMm: view.heightMm
+        deskMoving: view.deskMoving || view.gliding
+        foreground: view.foreground
+        accent: view.accent
+        urgent: view.urgent
+        fontFamily: view.fontFamily
+        onSaveRequested: function(name, useCurrentHeight) {
+          if (view.form === "add") view.addSlotRequested(name)
+          else view.editSlotRequested(view.formSlot, name, useCurrentHeight)
+        }
+        onDeleteRequested: view.deleteSlotRequested(view.formSlot)
+        onCanceled: view.closeForm()
+      }
     }
   }
 }
