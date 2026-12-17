@@ -74,6 +74,10 @@ In the panel:
 
 A Hold lasts only while its key or button is down, and ends when the panel closes or loses the keyboard. A Glide carries on after the panel is closed. Stop, a Nudge, a Hold, another Slot or Disconnect ends it.
 
+A Glide that something is in the way of ends by itself: about four seconds after the Desk has come to rest short of the Slot, and in any case about five seconds after it last got closer to it.
+
+A Glide does not outlive the shell. When the shell quits or restarts, the plugin is reloaded, or the monitor whose bar was running the helper goes away, the Desk stops by itself within about a second and the Glide is not taken up again.
+
 ### Connection
 
 - The plugin Connects when the shell starts, and again after the connection drops: it retries after 5 seconds, then 15, then every minute.
@@ -205,8 +209,8 @@ Glides:
 - [ ] A Slot row and its digit key Glide to that Height, and the Slot is highlighted on arrival.
 - [ ] A Glide carries on with the panel closed.
 - [ ] A Glide is cancelled by Stop, by a Nudge, by a Hold and by Disconnect, and another Slot takes it over.
-- [ ] A Glide blocked by an obstacle ends as stalled: within a few seconds the Desk is at rest and the panel no longer says it is gliding.
-- [ ] Restarting the shell during a Hold and during a Glide stops the Desk within about a second.
+- [ ] A Glide blocked by an obstacle ends as stalled: within about five seconds of the Desk last getting closer to the Slot it is at rest, and the panel no longer says it is gliding or moving.
+- [ ] Restarting the shell during a Hold and during a Glide stops the Desk within about a second, and the Glide is not taken up again.
 
 Slots:
 

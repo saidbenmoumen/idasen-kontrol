@@ -88,7 +88,10 @@ function leave(member) {
   if (leader !== member) return
   leader = null
   member.leading = false
-  // The helper goes with its member, and may still be writing its stops.
+  // The helper is killed with its member, when the shell quits, the plugin is
+  // reloaded or the leader's monitor goes away, and does not get to write its
+  // stops. The Desk stops by itself in under about a second, and a Glide that
+  // was under way is lost. The next helper waits that out.
   if (helperRunning) helperNotBefore = Date.now() + HELPER_RETRY_MS[0]
   helperStopped()
   if (members.length === 0) {
