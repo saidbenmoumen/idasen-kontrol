@@ -25,8 +25,8 @@ function validateName(slots, name, editingName) {
   return ""
 }
 
-// Lowest Height first. Equal Heights keep their order by index, because the
-// shell's JS engine does not promise a stable Array.sort.
+// Lowest Height first. Equal Heights keep their order by index, because
+// Array.sort is not stable in the shell's JS engine, unlike in Node.
 function sortedSlots(slots) {
   var rows = []
   for (var i = 0; i < slots.length; i++)

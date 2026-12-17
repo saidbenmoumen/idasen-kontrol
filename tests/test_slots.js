@@ -247,3 +247,51 @@ test("partly bad stored data yields only the valid Slots", () => {
     { name: "Stand", heightMm: 1100 },
   ]);
 });
+
+test("a Slot at the lowest Height behaves like any other", () => {
+  // 625 mm is the Desk's base height, offset 0. The 0 mm Slot guards against
+  // the old app's bug of reading a zero as "empty".
+  let slots = SlotModel.addSlot([{ name: "Stand", heightMm: 1100 }], "Lowest", 625);
+  slots = SlotModel.addSlot(slots, "Floor", 0);
+  const lowest = { name: "Lowest", heightMm: 625 };
+  const floor = { name: "Floor", heightMm: 0 };
+  assert.deepEqual(plain(slots), [floor, lowest, { name: "Stand", heightMm: 1100 }]);
+  assert.deepEqual(plain(SlotModel.findSlot(slots, "lowest")), lowest);
+  assert.deepEqual(plain(SlotModel.findSlot(slots, "floor")), floor);
+  assert.deepEqual(plain(SlotModel.currentSlot(slots, 625)), lowest);
+  assert.deepEqual(plain(SlotModel.currentSlot(slots, 0)), floor);
+  assert.equal(SlotModel.validateName(slots, "Floor"), "taken");
+
+  const reread = SlotModel.slotsFromStored(JSON.parse(JSON.stringify(SlotModel.slotsToStored(slots))));
+  assert.deepEqual(plain(reread), [floor, lowest, { name: "Stand", heightMm: 1100 }]);
+  assert.deepEqual(plain(SlotModel.setSlotHeight(slots, "Stand", 0)).map(slot => slot.name),
+    ["Floor", "Stand", "Lowest"]);
+  assert.deepEqual(plain(SlotModel.renameSlot(slots, "Floor", "Ground"))[0], { name: "Ground", heightMm: 0 });
+  assert.deepEqual(plain(SlotModel.deleteSlot(slots, "Floor")), [lowest, { name: "Stand", heightMm: 1100 }]);
+});
+
+test("no operation changes the list or the Slots it was given", () => {
+  const given = () => [{ name: "Stand", heightMm: 1100 }, { name: "Sit", heightMm: 720 }];
+  const operations = [
+    slots => SlotModel.sortedSlots(slots),
+    slots => SlotModel.addSlot(slots, "Perch", 900),
+    slots => SlotModel.addSlot(slots, "sit", 900),
+    slots => SlotModel.renameSlot(slots, "Sit", "Work"),
+    slots => SlotModel.renameSlot(slots, "Sit", "Stand"),
+    slots => SlotModel.setSlotHeight(slots, "Sit", 1200),
+    slots => SlotModel.setSlotHeight(slots, "Nowhere", 1200),
+    slots => SlotModel.deleteSlot(slots, "Sit"),
+    slots => SlotModel.deleteSlot(slots, "Nowhere"),
+    slots => SlotModel.slotsFromStored(slots),
+    slots => SlotModel.slotsToStored(slots),
+    slots => [SlotModel.findSlot(slots, "Sit")],
+    slots => [SlotModel.currentSlot(slots, 720)],
+  ];
+  operations.forEach((operation, index) => {
+    const slots = given();
+    const result = operation(slots);
+    assert.notEqual(result, slots, "operation " + index + " returned the list it was given");
+    result.forEach(slot => { slot.name = "changed"; slot.heightMm = -1; });
+    assert.deepEqual(slots, given(), "operation " + index + " changed its input");
+  });
+});
