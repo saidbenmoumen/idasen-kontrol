@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# Renders the panel's views offscreen, one image per state, to look at them
+# without loading the plugin into a shell. The states are tests/look-states.json.
+#
+#   tests/look [--out <directory>] [state...]     every state when none is named
+#   tests/look --list
+#
+# Only the views are loaded, with the properties a state gives them: no Desk
+# store, no helper, no Bluetooth and no state file. Prints each image's path
+# and the QML warnings about the plugin's files, and fails when a state did
+# not render or there were warnings.
+set -uo pipefail
+
+repo_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+states_file="$repo_root/tests/look-states.json"
+out=/tmp/opencode/idasen-kontrol-look
+names=()
+
+while (( $# )); do
+  case $1 in
+    --out) out=${2:?--out needs a directory}; shift 2 ;;
+    --list) jq -r 'keys_unsorted[]' "$states_file"; exit ;;
+    -*) echo "Usage: tests/look [--out <directory>] [state...]" >&2; exit 2 ;;
+    *) names+=("$1"); shift ;;
+  esac
+done
+
+if (( ! ${#names[@]} )); then
+  mapfile -t names < <(jq -r 'keys_unsorted[]' "$states_file")
+fi
+for name in "${names[@]}"; do
+  if ! jq -e --arg name "$name" 'has($name)' "$states_file" >/dev/null; then
+    echo "tests/look: no state named $name (see tests/look --list)" >&2
+    exit 2
+  fi
+done
+states=$(jq -c --args '[$ARGS.positional[] as $name | .[$name] + { name: $name }]' "${names[@]}" <"$states_file")
+
+mkdir -p "$out"
+out=$(realpath "$out")
+for name in "${names[@]}"; do rm -f "$out/$name.png"; done
+
+# A scratch Quickshell configuration: the shell's own modules, so the kit and
+# the theme resolve, around the harness as its shell.qml.
+shell_root="${OMARCHY_PATH:-/usr/share/omarchy}/shell"
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+mkdir "$work/config"
+for item in "$shell_root"/*; do
+  [[ $(basename "$item") == "shell.qml" ]] || ln -s "$item" "$work/config/$(basename "$item")"
+done
+cp "$repo_root/tests/look.qml" "$work/config/shell.qml"
+
+# Offscreen, and with no compositor to reach: nothing can appear on screen.
+env -u WAYLAND_DISPLAY LOOK_PLUGIN="$repo_root" LOOK_OUT="$out" LOOK_STATES="$states" \
+  QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_QPA_PLATFORMTHEME= QT_STYLE_OVERRIDE= QT_SCALE_FACTOR=2 \
+  timeout $(( 20 + 2 * ${#names[@]} )) quickshell -p "$work/config" --no-color >"$work/log" 2>&1 </dev/null
+
+status=0
+for name in "${names[@]}"; do
+  if [[ -s $out/$name.png ]] && grep -q "LOOK_SAVED $name\$" "$work/log"; then
+    echo "$name: $out/$name.png"
+  else
+    reason=$(sed -n "s/^.*LOOK_FAILED $name: //p" "$work/log" | head -1)
+    echo "$name: did not render${reason:+: $reason}"
+    status=1
+  fi
+done
+
+warnings=$(grep -E "WARN|ERROR" "$work/log" | grep -F -e "$repo_root/" -e "shell.qml" \
+  | sed -E 's/^ *(WARN|ERROR)[^:]*: //' | sed "s|@shell.qml|tests/look.qml|g" | sort -u)
+if [[ -n $warnings ]]; then
+  echo "warnings:"
+  echo "$warnings"
+  status=1
+elif (( status )); then
+  echo "the end of the log:"
+  tail -5 "$work/log"
+fi
+exit $status

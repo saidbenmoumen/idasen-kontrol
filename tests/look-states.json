@@ -1,0 +1,34 @@
+{
+  "not-paired": {
+    "props": { "deskPaired": false }
+  },
+  "disconnected": {
+    "props": { "deskPaired": true, "deskName": "Desk 0936" }
+  },
+  "connecting": {
+    "props": { "deskPaired": true, "deskConnecting": true, "deskName": "Desk 0936" }
+  },
+  "connected": {
+    "props": { "deskPaired": true, "deskConnected": true, "deskName": "Desk 0936", "heightMm": 1123.4 }
+  },
+  "moving": {
+    "props": { "deskPaired": true, "deskConnected": true, "deskName": "Desk 0936", "heightMm": 876.5, "deskMoving": true }
+  },
+  "holding": {
+    "view": "ConnectedView.qml",
+    "props": { "heightMm": 987.6, "deskMoving": true, "heldDirection": "up" }
+  },
+  "gliding": {
+    "props": { "deskPaired": true, "deskConnected": true, "deskName": "Desk 0936", "heightMm": 951.2, "deskMoving": true, "glideState": "started", "glideTargetMm": 1100 }
+  },
+  "reading-height": {
+    "props": { "deskPaired": true, "deskConnected": true, "deskName": "Desk 0936" }
+  },
+  "markup-name": {
+    "props": { "deskPaired": true, "deskConnected": true, "deskName": "<b>Desk</b> <img src=\"file:///x.png\"> &amp; a name that runs on", "heightMm": 725 }
+  },
+  "right-to-left": {
+    "rightToLeft": true,
+    "props": { "deskPaired": true, "deskConnected": true, "deskName": "Desk 0936", "heightMm": 1123.4 }
+  }
+}
