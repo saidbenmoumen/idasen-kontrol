@@ -59,5 +59,20 @@ class TravelTest(unittest.TestCase):
         self.assertEqual(desk_codec.encode_glide_target(70000), bytes.fromhex("6419"))
 
 
+class HeightTest(unittest.TestCase):
+    def test_height_is_the_base_plus_the_offset(self):
+        self.assertEqual(desk_codec.offset_to_height(737, 625.0), 698.7)
+
+    def test_offset_zero_is_the_lowest_height(self):
+        self.assertEqual(desk_codec.offset_to_height(0, 625.0), 625.0)
+
+    def test_top_of_the_travel(self):
+        self.assertEqual(desk_codec.offset_to_height(6500, 625.0), 1275.0)
+
+    def test_base_falls_back_to_620_mm(self):
+        self.assertEqual(desk_codec.offset_to_height(0), 620.0)
+        self.assertEqual(desk_codec.offset_to_height(737), 693.7)
+
+
 if __name__ == "__main__":
     unittest.main()
