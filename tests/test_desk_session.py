@@ -637,6 +637,13 @@ class EndOfInputTest(SessionTestCase):
 
         self.assertEqual(self.events, [])
 
+    def test_a_second_end_of_input_writes_nothing_more(self):
+        self.start()
+        self.session.close()
+        self.session.close()
+
+        self.assertEqual(self.link.writes, [STOP, GLIDE_STOP])
+
     def test_nothing_happens_afterwards(self):
         self.start()
         self.session.close()
@@ -648,6 +655,71 @@ class EndOfInputTest(SessionTestCase):
 
         self.assertEqual(self.link.writes, [])
         self.assertEqual(self.events, [])
+
+
+class ErrorTest(SessionTestCase):
+    MALFORMED = (
+        "",
+        "   ",
+        "fly up",
+        "Hold up",
+        "hold",
+        "hold sideways",
+        "hold up now",
+        "nudge",
+        "nudge left",
+        "release now",
+        "stop everything",
+        "glide",
+        "glide high",
+        "glide 720 mm",
+        "glide nan",
+        "glide inf",
+        "glide 1e999",
+    )
+
+    def test_a_malformed_command_is_reported_and_writes_nothing(self):
+        for line in self.MALFORMED:
+            with self.subTest(line=line):
+                self.setUp()
+                self.start()
+                self.session.command(line)
+                self.timers.advance(5000)
+
+                self.assertEqual(
+                    self.events, [{"event": "error", "reason": "unknown-command", "command": line}]
+                )
+                self.assertEqual(self.link.writes, [])
+
+    def test_a_malformed_command_leaves_a_glide_running(self):
+        self.start()
+        self.session.command("glide 720")
+        self.link.writes.clear()
+        for line in self.MALFORMED:
+            self.session.command(line)
+        self.timers.advance(100)
+
+        self.assertEqual(self.glide_events(), [{"event": "glide", "state": "started", "target": 720.0}])
+        self.assertEqual(self.link.writes, [target("b603")])
+
+    def test_a_malformed_command_is_not_a_heartbeat(self):
+        self.start()
+        self.session.command("hold up")
+        self.timers.advance(400)
+        for line in self.MALFORMED:
+            self.session.command(line)
+        self.timers.advance(100)
+
+        self.assertEqual(self.link.writes, [UP, UP, UP, STOP])
+
+    def test_a_glide_before_the_base_is_known_is_refused(self):
+        self.session.start()
+        self.link.writes.clear()
+        self.session.command("glide 720")
+        self.timers.advance(500)
+
+        self.assertEqual(self.events, [{"event": "error", "reason": "not-ready", "command": "glide 720"}])
+        self.assertEqual(self.link.writes, [])
 
 
 if __name__ == "__main__":
