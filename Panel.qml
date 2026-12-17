@@ -3,6 +3,7 @@ import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
 import "DeskStore.js" as DeskStore
+import "SlotModel.js" as SlotModel
 
 Panel {
   id: root
@@ -40,8 +41,8 @@ Panel {
     }
     var name = deskName !== "" ? deskName : strings.t("desk.name")
     if (heightMm <= 0) return name
-    // The name goes in last: it is the Desk's to choose, and may hold a "%1".
-    return strings.t("bar.connected").arg(Commons.I18n.formatNumber(Math.round(heightMm / 10))).arg(name)
+    var centimetres = Commons.I18n.formatNumber(SlotModel.centimetres(heightMm))
+    return DeskStore.fillText(strings.t("bar.connected"), [centimetres, name])
   }
 
   readonly property string icon: "󱈹"
@@ -68,12 +69,12 @@ Panel {
 
   // Passes on what the store answered: "" when it acted, the reason when it
   // could not. A key binding has nowhere to show a reason, so it is notified.
-  function answer(reason, slotName) {
+  function notifyRefusal(reason, slotName) {
     if (reason === "") return ""
     // The name is whatever the binding passed: it is cut to a length, and
     // goes in the headline, which notifications show as plain text.
     var headline = reason === "unknown-slot"
-      ? strings.t("notify.unknownSlot").arg(DeskStore.cleanText(slotName))
+      ? DeskStore.fillText(strings.t("notify.unknownSlot"), [DeskStore.cleanText(slotName)])
       : strings.t("notify.notConnected")
     Util.execArgv(["omarchy-notification-send", "-g", icon, headline])
     return reason
@@ -90,8 +91,8 @@ Panel {
     function open(): void { if (!root.askShell("summon")) root.open() }
     function close(): void { if (!root.askShell("hide")) root.close() }
     function toggle(): void { if (!root.askShell("toggle")) root.toggle() }
-    function slot(name: string): string { return root.answer(DeskStore.glideToSlot(name), name) }
-    function stop(): string { return root.answer(DeskStore.stop(), "") }
+    function slot(name: string): string { return root.notifyRefusal(DeskStore.glideToSlot(name), name) }
+    function stop(): string { return root.notifyRefusal(DeskStore.stop(), "") }
   }
 
   BarIconButton {

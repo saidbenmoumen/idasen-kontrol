@@ -2,6 +2,7 @@ import QtQuick
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
+import "SlotModel.js" as SlotModel
 
 // One Slot. Pressing the row asks for a Glide to it, and the control at its
 // end for its edit form.
@@ -11,7 +12,6 @@ CursorSurface {
   required property QtObject strings
   // Untrusted: typed by the user, or read from the state file.
   property string name: ""
-  // Millimetres.
   property real heightMm: 0
   // "" or the digit key that stands for this row.
   property string keyText: ""
@@ -83,7 +83,7 @@ CursorSurface {
     anchors.right: edit.left
     anchors.rightMargin: Style.space(8)
     anchors.verticalCenter: parent.verticalCenter
-    text: row.strings.t("slots.height").arg(Commons.I18n.formatNumber(Math.round(row.heightMm / 10)))
+    text: row.strings.t("slots.height").arg(Commons.I18n.formatNumber(SlotModel.centimetres(row.heightMm)))
     color: row.current ? row.foreground : Qt.darker(row.foreground, 1.4)
     opacity: row.pressable ? 1 : 0.45
     font.family: row.fontFamily

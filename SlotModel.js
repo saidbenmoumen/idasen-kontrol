@@ -2,6 +2,9 @@
 
 var MAX_NAME_LENGTH = 24
 var CURRENT_TOLERANCE_MM = 5
+// No desk stands higher: the Desk this was built with tops out near 1275 mm.
+// A stored number outside 0 to this is not a Height.
+var MAX_HEIGHT_MM = 3000
 
 function cleanName(name) {
   return String(name === undefined || name === null ? "" : name).trim()
@@ -39,8 +42,13 @@ function sortedSlots(slots) {
   return out
 }
 
+// A Height is shown in whole centimetres: the number to format.
+function centimetres(heightMm) {
+  return Math.round(heightMm / 10)
+}
+
 function isHeight(heightMm) {
-  return typeof heightMm === "number" && isFinite(heightMm)
+  return typeof heightMm === "number" && heightMm >= 0 && heightMm <= MAX_HEIGHT_MM
 }
 
 function addSlot(slots, name, heightMm) {

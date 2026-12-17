@@ -24,7 +24,7 @@ Column {
   readonly property bool canMove: heightMm > 0
 
   signal movePressed(string direction)
-  signal moveReleased(string direction)
+  signal moveReleased()
   signal moveCanceled()
   signal stopRequested()
 
@@ -56,7 +56,7 @@ Column {
       accent: view.accent
       fontFamily: view.fontFamily
       onPressed: function(direction) { view.movePressed(direction) }
-      onReleased: function(direction) { view.moveReleased(direction) }
+      onReleased: view.moveReleased()
       onCanceled: view.moveCanceled()
     }
   }

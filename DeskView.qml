@@ -65,7 +65,7 @@ FocusScope {
   readonly property bool gliding: connected && glideState === "started"
   readonly property string stateText: {
     if (blocked) return strings.tn("panel.missingBinding", missingPackages.length)
-    if (gliding) return strings.t("panel.gliding").arg(Commons.I18n.formatNumber(Math.round(glideTargetMm / 10)))
+    if (gliding) return strings.t("panel.gliding").arg(Commons.I18n.formatNumber(SlotModel.centimetres(glideTargetMm)))
     // Connected, yet the helper keeps ending before it has read the Height.
     if (connected && helperError !== "" && heightMm <= 0) return strings.t("panel.notResponding")
     if (connected) return strings.t(deskMoving ? "panel.moving" : "panel.connected")

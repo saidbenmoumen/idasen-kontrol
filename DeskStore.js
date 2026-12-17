@@ -31,7 +31,8 @@ var FINAL_ERRORS = ["usage", "missing-binding", "bluetooth-unavailable", "not-pa
 var GLIDE_STATES = ["started", "arrived", "cancelled", "stalled"]
 var ADDRESS = /^[0-9A-F]{2}(:[0-9A-F]{2}){5}$/i
 var MAX_LINE_LENGTH = 1024
-var MAX_NAME_LENGTH = 64
+// Of a Desk's name, a package's name and the Slot name in a notification.
+var MAX_TEXT_LENGTH = 64
 var MAX_PACKAGES = 8
 // The panel shows a package's name in a command to type.
 var PACKAGE = /^[a-z0-9][a-z0-9@._+-]*$/
@@ -44,6 +45,9 @@ var leader = null
 var state = freshState()
 
 var stateLoaded = false
+// What the state file held when it could not be read as one, until it has
+// been set aside.
+var unreadableState = ""
 var bluetoothOn = false
 var helperRunning = false
 var helperReady = false
@@ -88,7 +92,10 @@ function leave(member) {
   if (leader !== member) return
   leader = null
   member.leading = false
-  // The helper goes with its member, and may still be writing its stops.
+  // The helper is killed with its member, when the shell quits, the plugin is
+  // reloaded or the leader's monitor goes away, and does not get to write its
+  // stops. The Desk stops by itself in under about a second, and a Glide that
+  // was under way is lost. The next helper waits that out.
   if (helperRunning) helperNotBefore = Date.now() + HELPER_RETRY_MS[0]
   helperStopped()
   if (members.length === 0) {
@@ -101,6 +108,7 @@ function leave(member) {
     }
     state = fresh
     stateLoaded = bluetoothOn = false
+    unreadableState = ""
     helperFailures = connectAttempts = connectNotBefore = 0
     disconnectPhase = ""
     return
@@ -179,15 +187,24 @@ function evaluate() {
 
 function cleanText(text) {
   return String(text === undefined || text === null ? "" : text)
-    .replace(/[\u0000-\u001f\u007f]+/g, " ").trim().slice(0, MAX_NAME_LENGTH)
+    .replace(/[\u0000-\u001f\u007f]+/g, " ").trim().slice(0, MAX_TEXT_LENGTH)
 }
 
 function cleanPackages(packages) {
   var out = []
   if (!Array.isArray(packages)) return out
   for (var i = 0; i < packages.length && out.length < MAX_PACKAGES; i++)
-    if (typeof packages[i] === "string" && packages[i].length <= MAX_NAME_LENGTH && PACKAGE.test(packages[i])) out.push(packages[i])
+    if (typeof packages[i] === "string" && packages[i].length <= MAX_TEXT_LENGTH && PACKAGE.test(packages[i])) out.push(packages[i])
   return out
+}
+
+// Puts the values in a translated string's %1, %2 and so on, each as it is:
+// a Desk's name, or the Slot name a key binding passed, may hold a "%1".
+function fillText(template, values) {
+  return String(template).replace(/%([1-9])/g, function (placeholder, number) {
+    var value = values[number - 1]
+    return value === undefined ? placeholder : String(value)
+  })
 }
 
 function helperStopped() {
@@ -283,12 +300,17 @@ function helperExited(member) {
 }
 
 // The text of the state file, "" when there is none. Only the first read
-// counts: after it the store is the truth and the file its copy.
+// counts: after it the store is the truth and the file its copy. A file that
+// cannot be read as a state reads as an empty one, and the first save would
+// leave nothing of it, so its text is kept for persist() to set aside.
 function stateRead(member, text) {
   if (member !== leader || stateLoaded) return
   var stored = null
   try { stored = JSON.parse(text) } catch (e) { stored = null }
-  if (!stored || typeof stored !== "object") stored = {}
+  if (!stored || typeof stored !== "object" || Array.isArray(stored)) {
+    if (typeof text === "string" && text.trim() !== "") unreadableState = text
+    stored = {}
+  }
   state.slots = SlotModel.slotsFromStored(stored.slots)
   state.stayDisconnected = stored.stayDisconnected === true
   stateLoaded = true
@@ -298,6 +320,10 @@ function stateRead(member, text) {
 
 function persist() {
   if (!stateLoaded || !leader) return
+  if (unreadableState !== "") {
+    leader.backUpState(unreadableState)
+    unreadableState = ""
+  }
   leader.writeState(JSON.stringify({
     version: 1,
     stayDisconnected: state.stayDisconnected,
@@ -383,8 +409,11 @@ function stop() {
   return send("stop")
 }
 
-// The name is matched ignoring case and surrounding spaces.
+// The name is matched ignoring case and surrounding spaces. Before the state
+// file has been read no Slot is known yet, which is not to say that there is
+// none of that name.
 function glideToSlot(name) {
+  if (!stateLoaded) return "not-connected"
   var slot = SlotModel.findSlot(state.slots, name)
   if (!slot) return "unknown-slot"
   return send("glide " + slot.heightMm.toFixed(1))

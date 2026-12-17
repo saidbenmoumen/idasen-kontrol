@@ -1,6 +1,7 @@
 import QtQuick
 import qs.Commons
 import qs.Commons as Commons
+import "SlotModel.js" as SlotModel
 
 // The Height in whole centimetres, in large digits.
 Item {
@@ -28,7 +29,7 @@ Item {
       id: digits
       textFormat: Text.PlainText
       text: readout.known
-        ? Commons.I18n.formatNumber(Math.round(readout.heightMm / 10))
+        ? Commons.I18n.formatNumber(SlotModel.centimetres(readout.heightMm))
         : readout.strings.t("panel.heightUnknown")
       color: readout.foreground
       opacity: readout.known ? 1 : 0.45

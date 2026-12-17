@@ -62,7 +62,7 @@ Column {
   signal canceled()
 
   function centimetres(mm) {
-    return Commons.I18n.formatNumber(Math.round(mm / 10))
+    return Commons.I18n.formatNumber(SlotModel.centimetres(mm))
   }
 
   function takeKeyboard() {

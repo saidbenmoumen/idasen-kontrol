@@ -87,7 +87,7 @@ Column {
 
     // Kept on show, and clear of the rows, while there is more to scroll to.
     ScrollBar.vertical: ScrollBar {
-      id: bar
+      id: scrollBar
       policy: scroller.interactive ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff
     }
 
@@ -95,7 +95,7 @@ Column {
       id: rows
       anchors.left: parent.left
       anchors.right: parent.right
-      anchors.rightMargin: scroller.interactive ? bar.width : 0
+      anchors.rightMargin: scroller.interactive ? scrollBar.width : 0
       spacing: Style.space(4)
 
       Repeater {

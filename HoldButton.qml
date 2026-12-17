@@ -67,6 +67,8 @@ BorderSurface {
     }
 
     anchors.fill: parent
+    // Undoes the press scale, so the button only looks smaller: a press near
+    // its edge has not slid off it.
     scale: 1 / control.scale
     hoverEnabled: true
     cursorShape: control.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor

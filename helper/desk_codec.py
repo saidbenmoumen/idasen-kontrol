@@ -57,7 +57,10 @@ def offset_to_height(offset, base_mm=FALLBACK_BASE_MM):
 
 
 def height_to_offset(height_mm, base_mm=FALLBACK_BASE_MM):
-    return round((height_mm - base_mm) * 10)
+    # Clamped to the travel before rounding: a float can be too large to
+    # round to a whole number.
+    tenths = (height_mm - base_mm) * 10
+    return round(max(0.0, min(float(MAX_OFFSET), tenths)))
 
 
 def clamp_offset(offset):

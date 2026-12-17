@@ -109,9 +109,14 @@ class HeightTest(unittest.TestCase):
         self.assertEqual(offset, 5023)
         self.assertIsInstance(offset, int)
 
-    def test_height_outside_the_travel_is_left_for_the_clamp(self):
-        self.assertEqual(desk_codec.height_to_offset(600.0, 625.0), -250)
-        self.assertEqual(desk_codec.height_to_offset(1300.0, 625.0), 6750)
+    def test_height_outside_the_travel_is_the_nearest_end_of_it(self):
+        self.assertEqual(desk_codec.height_to_offset(600.0, 625.0), 0)
+        self.assertEqual(desk_codec.height_to_offset(1300.0, 625.0), 6500)
+
+    def test_no_finite_height_is_too_large_to_convert(self):
+        self.assertEqual(desk_codec.height_to_offset(1e308, 625.0), 6500)
+        self.assertEqual(desk_codec.height_to_offset(-1e308, 625.0), 0)
+        self.assertEqual(desk_codec.height_to_offset(1.7976931348623157e308), 6500)
 
     def test_every_offset_in_the_travel_survives_the_trip_through_height(self):
         for base_mm in (620.0, 625.0, 612.3):
