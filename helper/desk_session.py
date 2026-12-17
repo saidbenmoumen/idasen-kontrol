@@ -246,7 +246,7 @@ class DeskSession:
         self._end_hold()
         # No halt: the new Glide opens with its own stop.
         self._end_glide("cancelled", halt=False)
-        self._glide_target = desk_codec.clamp_offset(desk_codec.height_to_offset(height, self._base))
+        self._glide_target = desk_codec.height_to_offset(height, self._base)
         self._glide_rest_ms = 0
         self._glide_recoveries = 0
         self._frame_is_fresh = False
