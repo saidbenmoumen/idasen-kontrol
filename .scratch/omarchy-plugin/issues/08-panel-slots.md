@@ -23,5 +23,6 @@ Spec: `../spec.md` (Slots; Panel behaviour; stories 27–51)
 
 ## Done when
 
-- `omarchy agent look plugin` renders, and the images have been looked at, for: no **Slots**, a few **Slots** with one current, many **Slots** (scrolling), add form (empty name, valid name, **Desk** moving), edit form, edit form with a name clash.
+- `tests/look` (from ticket 07) renders, and the images have been looked at, for: no **Slots**, a few **Slots** with one current, many **Slots** (scrolling), a **Slot** name shaped like markup, add form (empty name, valid name, **Desk** moving), edit form, edit form with a name clash.
+- `omarchy agent look plugin .` still reports no QML problems.
 - `tests/run` exits 0.
