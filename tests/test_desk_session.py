@@ -105,6 +105,50 @@ class StartTest(SessionTestCase):
             {"event": "desk", "name": "Desk 0936", "address": "DE:AC:1F:C5:EE:08", "base": 625.0},
         )
 
+    def test_reads_the_height_once_the_base_is_known(self):
+        self.session.start()
+        self.link.notify(CONFIGURATION, BASE_REPLY)
+
+        self.assertEqual(self.events[1:], [{"event": "height", "height": 698.7, "moving": False}])
+
+    def test_falls_back_to_620_mm_when_the_base_query_gets_no_reply(self):
+        self.session.start()
+        self.timers.advance(999)
+        self.assertEqual(self.events, [])
+
+        self.timers.advance(1)
+
+        self.assertEqual(
+            self.events,
+            [
+                {"event": "desk", "name": "Desk 0936", "address": "DE:AC:1F:C5:EE:08", "base": 620.0},
+                {"event": "height", "height": 693.7, "moving": False},
+            ],
+        )
+
+    def test_falls_back_when_the_reply_cannot_be_read(self):
+        self.session.start()
+        self.link.notify(CONFIGURATION, bytes.fromhex("0003016a18"))
+
+        self.assertEqual(self.events[0]["base"], 620.0)
+
+    def test_reports_the_desk_only_once(self):
+        self.session.start()
+        self.link.notify(CONFIGURATION, BASE_REPLY)
+        self.link.notify(CONFIGURATION, bytes.fromhex("0103013818"))
+        self.timers.advance(5000)
+
+        self.assertEqual([event["event"] for event in self.events], ["desk", "height"])
+        self.assertEqual(self.events[0]["base"], 625.0)
+
+    def test_a_reply_after_the_fallback_is_ignored(self):
+        self.session.start()
+        self.timers.advance(1000)
+        self.link.notify(CONFIGURATION, BASE_REPLY)
+
+        self.assertEqual([event["event"] for event in self.events], ["desk", "height"])
+        self.assertEqual(self.events[0]["base"], 620.0)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,21 +1,57 @@
 from helper import desk_codec
 
+BASE_QUERY_WAIT_MS = 1000
+
 
 class DeskSession:
     def __init__(self, link, timers, emit):
         self._link = link
         self._timers = timers
         self._emit = emit
+        self._base = None
+        self._base_wait = None
 
     def start(self):
         self._link.subscribe(desk_codec.CONFIGURATION_CHARACTERISTIC, self._on_configuration)
+        self._link.subscribe(desk_codec.HEIGHT_CHARACTERISTIC, self._on_height)
+        self._base_wait = self._timers.after(BASE_QUERY_WAIT_MS, self._on_base_wait_over)
         self._link.write(
             desk_codec.CONFIGURATION_CHARACTERISTIC,
             desk_codec.encode_configuration_query(desk_codec.BASE_HEIGHT_QUERY),
         )
 
     def _on_configuration(self, reply):
-        base = desk_codec.decode_base_height(reply)
+        if self._base is not None:
+            return
+        self._timers.cancel(self._base_wait)
+        self._base_wait = None
+        self._set_base(desk_codec.decode_base_height(bytes(reply)))
+
+    def _on_base_wait_over(self):
+        self._base_wait = None
+        self._set_base(None)
+
+    def _set_base(self, base):
+        self._base = desk_codec.FALLBACK_BASE_MM if base is None else base
         self._emit(
-            {"event": "desk", "name": self._link.name, "address": self._link.address, "base": base}
+            {
+                "event": "desk",
+                "name": self._link.name,
+                "address": self._link.address,
+                "base": self._base,
+            }
+        )
+        self._on_height(self._link.read(desk_codec.HEIGHT_CHARACTERISTIC))
+
+    def _on_height(self, frame):
+        decoded = desk_codec.decode_height(bytes(frame))
+        if decoded is None or self._base is None:
+            return
+        offset, speed = decoded
+        self._emit(
+            {
+                "event": "height",
+                "height": desk_codec.offset_to_height(offset, self._base),
+                "moving": speed != 0,
+            }
         )
