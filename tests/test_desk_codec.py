@@ -39,5 +39,25 @@ class GlideTargetTest(unittest.TestCase):
                 self.assertEqual(desk_codec.decode_height(frame), (offset, 0))
 
 
+class TravelTest(unittest.TestCase):
+    def test_offset_inside_the_travel_is_kept(self):
+        for offset in (0, 1, 737, 6499, 6500):
+            with self.subTest(offset=offset):
+                self.assertEqual(desk_codec.clamp_offset(offset), offset)
+
+    def test_offset_below_the_travel_clamps_to_the_lowest_height(self):
+        self.assertEqual(desk_codec.clamp_offset(-1), 0)
+        self.assertEqual(desk_codec.clamp_offset(-6500), 0)
+
+    def test_offset_above_the_travel_clamps_to_the_top(self):
+        self.assertEqual(desk_codec.clamp_offset(6501), 6500)
+        self.assertEqual(desk_codec.clamp_offset(70000), 6500)
+
+    def test_glide_target_outside_the_travel_is_clamped_on_the_wire(self):
+        self.assertEqual(desk_codec.encode_glide_target(-1), bytes.fromhex("0000"))
+        self.assertEqual(desk_codec.encode_glide_target(7000), bytes.fromhex("6419"))
+        self.assertEqual(desk_codec.encode_glide_target(70000), bytes.fromhex("6419"))
+
+
 if __name__ == "__main__":
     unittest.main()
