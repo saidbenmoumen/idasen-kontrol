@@ -460,6 +460,22 @@ class GlideCancelTest(SessionTestCase):
         self.assertEqual(self.glide_events(), [self.STARTED, self.CANCELLED])
         self.assertEqual(self.link.writes, [STOP, GLIDE_STOP])
 
+    def test_a_hold_cancels_a_glide_and_takes_over(self):
+        self.glide()
+        self.session.command("hold down")
+        self.timers.advance(200)
+
+        self.assertEqual(self.glide_events(), [self.STARTED, self.CANCELLED])
+        self.assertEqual(self.link.writes, [STOP, GLIDE_STOP, DOWN, DOWN])
+
+    def test_a_nudge_cancels_a_glide_and_takes_over(self):
+        self.glide()
+        self.session.command("nudge up")
+        self.timers.advance(5000)
+
+        self.assertEqual(self.glide_events(), [self.STARTED, self.CANCELLED])
+        self.assertEqual(self.link.writes, [STOP, GLIDE_STOP, UP])
+
 
 if __name__ == "__main__":
     unittest.main()

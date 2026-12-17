@@ -42,7 +42,7 @@ class DeskSession:
         elif words[0] == "glide":
             self._glide(float(words[1]))
         elif words[0] == "nudge":
-            self._move(words[1])
+            self._nudge(words[1])
         elif words[0] == "hold":
             self._hold_on(words[1])
 
@@ -69,8 +69,8 @@ class DeskSession:
         self._frame_is_fresh = False
         offset, speed = self._frame
         if speed == 0 and abs(offset - self._glide_target) <= ARRIVAL_TOLERANCE:
-            self._end_glide("arrived")
             self._halt()
+            self._end_glide("arrived")
         else:
             self._write_glide_target()
 
@@ -94,8 +94,18 @@ class DeskSession:
 
     def _stop(self):
         self._end_hold()
-        self._end_glide("cancelled")
         self._halt()
+        self._end_glide("cancelled")
+
+    def _cancel_glide(self):
+        if self._glide_target is not None:
+            self._halt()
+            self._end_glide("cancelled")
+
+    def _nudge(self, direction):
+        self._cancel_glide()
+        self._end_hold()
+        self._move(direction)
 
     def _release(self):
         if self._end_hold():
@@ -103,6 +113,7 @@ class DeskSession:
 
     def _hold_on(self, direction):
         if self._hold != direction:
+            self._cancel_glide()
             self._end_hold()
             self._hold = direction
             self._move(direction)
