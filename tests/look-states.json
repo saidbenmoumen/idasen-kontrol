@@ -27,6 +27,28 @@
   "markup-name": {
     "props": { "deskPaired": true, "deskConnected": true, "deskName": "<b>Desk</b> <img src=\"file:///x.png\"> &amp; a name that runs on", "heightMm": 725 }
   },
+  "not-responding": {
+    "props": { "deskPaired": true, "deskConnected": true, "deskName": "Desk 0936", "helperError": "link-failed" }
+  },
+  "missing-binding": {
+    "props": { "helperError": "missing-binding", "missingPackages": ["python-gobject"] }
+  },
+  "missing-bindings": {
+    "props": { "helperError": "missing-binding", "missingPackages": ["python-dbus", "python-gobject"] }
+  },
+  "missing-binding-markup": {
+    "props": {
+      "deskPaired": true,
+      "deskConnected": true,
+      "deskName": "Desk 0936",
+      "helperError": "missing-binding",
+      "missingPackages": ["<b>python-gobject</b>"]
+    }
+  },
+  "missing-binding-right-to-left": {
+    "rightToLeft": true,
+    "props": { "helperError": "missing-binding", "missingPackages": ["python-dbus", "python-gobject"] }
+  },
   "right-to-left": {
     "rightToLeft": true,
     "props": { "deskPaired": true, "deskConnected": true, "deskName": "Desk 0936", "heightMm": 1123.4 }

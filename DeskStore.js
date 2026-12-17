@@ -33,6 +33,8 @@ var ADDRESS = /^[0-9A-F]{2}(:[0-9A-F]{2}){5}$/i
 var MAX_LINE_LENGTH = 1024
 var MAX_NAME_LENGTH = 64
 var MAX_PACKAGES = 8
+// The panel shows a package's name in a command to type.
+var PACKAGE = /^[a-z0-9][a-z0-9@._+-]*$/
 
 var members = []
 var leader = null
@@ -184,7 +186,7 @@ function cleanPackages(packages) {
   var out = []
   if (!Array.isArray(packages)) return out
   for (var i = 0; i < packages.length && out.length < MAX_PACKAGES; i++)
-    if (typeof packages[i] === "string" && cleanText(packages[i]) !== "") out.push(cleanText(packages[i]))
+    if (typeof packages[i] === "string" && packages[i].length <= MAX_NAME_LENGTH && PACKAGE.test(packages[i])) out.push(packages[i])
   return out
 }
 
@@ -206,12 +208,15 @@ function woke(member) {
 // connecting, name }.
 function deskChanged(member, facts) {
   if (member !== leader) return
+  var wasConnected = state.deskConnected
   var wasConnecting = state.deskConnecting
   bluetoothOn = facts.bluetoothOn === true
   state.deskPaired = facts.paired === true
   state.deskConnected = state.deskPaired && facts.connected === true
   state.deskConnecting = state.deskPaired && !state.deskConnected && facts.connecting === true
   state.deskName = cleanText(facts.name)
+  // What ended the helper on one connection says nothing of the next.
+  if (wasConnected !== state.deskConnected && !helperBlocked) state.helperError = ""
   // The wait before the next attempt runs from the end of a failed one.
   if (wasConnecting && !state.deskConnecting && !state.deskConnected)
     connectNotBefore = Date.now() + retryDelay(CONNECT_RETRY_MS, connectAttempts - 1)
@@ -394,25 +399,9 @@ function addSlot(name) {
   return problem
 }
 
-function renameSlot(name, newName) {
-  if (!stateLoaded) return "not-loaded"
-  if (!SlotModel.findSlot(state.slots, name)) return "unknown-slot"
-  var problem = SlotModel.validateName(state.slots, newName, name)
-  if (problem === "") setSlots(SlotModel.renameSlot(state.slots, name, newName))
-  return problem
-}
-
-// Move a Slot to the live Height. Also answers "moving".
-function resetSlot(name) {
-  if (!stateLoaded) return "not-loaded"
-  if (!SlotModel.findSlot(state.slots, name)) return "unknown-slot"
-  var problem = restingProblem()
-  if (problem === "") setSlots(SlotModel.setSlotHeight(state.slots, name, state.heightMm))
-  return problem
-}
-
 // Rename a Slot and, when asked to, move it to the live Height: both or
-// neither. Answers as renameSlot() and resetSlot() do.
+// neither. Also answers "unknown-slot", as addSlot() does for the new name,
+// and "moving" when the Height was to change.
 function editSlot(name, newName, useCurrentHeight) {
   if (!stateLoaded) return "not-loaded"
   if (!SlotModel.findSlot(state.slots, name)) return "unknown-slot"

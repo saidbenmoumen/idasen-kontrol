@@ -36,6 +36,10 @@ FocusScope {
   property int holdRepeatMs: 200
   // [{ name, heightMm }], lowest first. The names are untrusted.
   property var slots: []
+  // "" or the reason of the error that last ended the helper, and for
+  // "missing-binding" the packages to install.
+  property string helperError: ""
+  property var missingPackages: []
   property color foreground: Commons.Color.foreground
   property color accent: Commons.Color.accent
   property color urgent: Commons.Color.urgent
@@ -47,15 +51,24 @@ FocusScope {
   property string formSlot: ""
   property string formName: ""
 
+  // Without a binding the helper cannot run, and nothing here can work until
+  // the package is installed: the Desk is shown as out of reach whatever
+  // Bluetooth says of it.
+  readonly property bool blocked: helperError === "missing-binding"
+  readonly property bool connected: deskConnected && !blocked
+
   // While a form is open the arrow keys still move the Desk; the letters,
   // the digits and Space are the name field's.
-  readonly property bool formMode: deskConnected && form !== ""
+  readonly property bool formMode: connected && form !== ""
 
-  readonly property bool canMove: deskConnected && heightMm > 0
-  readonly property bool gliding: deskConnected && glideState === "started"
+  readonly property bool canMove: connected && heightMm > 0
+  readonly property bool gliding: connected && glideState === "started"
   readonly property string stateText: {
+    if (blocked) return strings.tn("panel.missingBinding", missingPackages.length)
     if (gliding) return strings.t("panel.gliding").arg(Commons.I18n.formatNumber(Math.round(glideTargetMm / 10)))
-    if (deskConnected) return strings.t(deskMoving ? "panel.moving" : "panel.connected")
+    // Connected, yet the helper keeps ending before it has read the Height.
+    if (connected && helperError !== "" && heightMm <= 0) return strings.t("panel.notResponding")
+    if (connected) return strings.t(deskMoving ? "panel.moving" : "panel.connected")
     if (!deskPaired) return strings.t("panel.notPaired")
     return strings.t(deskConnecting ? "panel.connecting" : "panel.disconnected")
   }
@@ -124,6 +137,7 @@ FocusScope {
 
   // The one thing there is to do while the Desk is not connected.
   function activate() {
+    if (blocked) return
     if (!deskPaired) pairRequested()
     else if (!deskConnecting) connectRequested()
   }
@@ -139,7 +153,7 @@ FocusScope {
     gesture.cancel()
     closeForm()
   }
-  onDeskConnectedChanged: if (!deskConnected) closeForm()
+  onConnectedChanged: if (!connected) closeForm()
   onFormModeChanged: gesture.cancel()
 
   Keys.priority: Keys.BeforeItem
@@ -160,13 +174,13 @@ FocusScope {
       event.accepted = true
     } else if (formMode) {
       return
-    } else if (deskConnected && event.key === Qt.Key_Space) {
+    } else if (connected && event.key === Qt.Key_Space) {
       if (!event.isAutoRepeat) stop()
       event.accepted = true
-    } else if (deskConnected && event.key >= Qt.Key_1 && event.key <= Qt.Key_9) {
+    } else if (connected && event.key >= Qt.Key_1 && event.key <= Qt.Key_9) {
       if (!event.isAutoRepeat && event.key - Qt.Key_1 < slots.length) glide(slots[event.key - Qt.Key_1].name)
       event.accepted = true
-    } else if (!deskConnected && (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space)) {
+    } else if (!connected && (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space)) {
       if (!event.isAutoRepeat) activate()
       event.accepted = true
     }
@@ -210,7 +224,7 @@ FocusScope {
       meta: view.stateText
       foreground: view.foreground
       fontFamily: view.fontFamily
-      iconOpacity: view.deskConnected ? 1.0 : 0.5
+      iconOpacity: view.connected ? 1.0 : 0.5
       iconComponent: Component {
         Text {
           textFormat: Text.PlainText
@@ -220,14 +234,24 @@ FocusScope {
           font.pixelSize: Style.font.display
         }
       }
-      trailingControl: view.deskConnected ? disconnectButton : null
+      trailingControl: view.connected ? disconnectButton : null
     }
 
     PanelSeparator { foreground: view.foreground }
 
+    MissingBindingView {
+      width: parent.width
+      visible: view.blocked
+      strings: view.strings
+      packages: view.missingPackages
+      foreground: view.foreground
+      accent: view.accent
+      fontFamily: view.fontFamily
+    }
+
     NotPairedView {
       width: parent.width
-      visible: !view.deskConnected && !view.deskPaired
+      visible: !view.blocked && !view.deskConnected && !view.deskPaired
       strings: view.strings
       foreground: view.foreground
       accent: view.accent
@@ -237,7 +261,7 @@ FocusScope {
 
     DisconnectedView {
       width: parent.width
-      visible: !view.deskConnected && view.deskPaired
+      visible: !view.blocked && !view.deskConnected && view.deskPaired
       strings: view.strings
       deskConnecting: view.deskConnecting
       foreground: view.foreground
@@ -248,7 +272,7 @@ FocusScope {
 
     ConnectedView {
       width: parent.width
-      visible: view.deskConnected
+      visible: view.connected
       strings: view.strings
       heightMm: view.heightMm
       deskMoving: view.deskMoving || view.gliding
@@ -264,13 +288,13 @@ FocusScope {
     }
 
     PanelSeparator {
-      visible: view.deskConnected
+      visible: view.connected
       foreground: view.foreground
     }
 
     SlotList {
       width: parent.width
-      visible: view.deskConnected && !view.formMode
+      visible: view.connected && !view.formMode
       strings: view.strings
       slots: view.slots
       heightMm: view.heightMm
