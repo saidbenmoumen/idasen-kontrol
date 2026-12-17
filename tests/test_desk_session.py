@@ -332,6 +332,27 @@ class GlideTest(SessionTestCase):
         self.assertEqual(self.link.writes, [WAKE, STOP] + [target("b603")] * 3)
         self.assertEqual(self.glide_events(), [{"event": "glide", "state": "started", "target": 720.0}])
 
+    def test_arrives_when_the_desk_rests_at_the_target(self):
+        self.start()
+        self.session.command("glide 720")
+        self.link.report(800, speed=300)
+        self.timers.advance(100)
+        self.link.report(950, speed=0)
+        self.timers.advance(100)
+
+        self.assertEqual(
+            self.glide_events(),
+            [
+                {"event": "glide", "state": "started", "target": 720.0},
+                {"event": "glide", "state": "arrived", "target": 720.0},
+            ],
+        )
+        self.assertEqual(self.link.writes, [WAKE, STOP, target("b603"), target("b603"), STOP, GLIDE_STOP])
+
+        self.timers.advance(5000)
+        self.assertEqual(len(self.link.writes), 6)
+        self.assertEqual(len(self.glide_events()), 2)
+
 
 if __name__ == "__main__":
     unittest.main()

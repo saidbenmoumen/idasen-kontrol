@@ -20,6 +20,7 @@ class DeskSession:
         self._hold_lapse = None
         self._glide_target = None
         self._glide_repeat = None
+        self._frame = None
 
     def start(self):
         self._link.subscribe(desk_codec.CONFIGURATION_CHARACTERISTIC, self._on_configuration)
@@ -56,7 +57,25 @@ class DeskSession:
         self._link.write(desk_codec.MOVE_CHARACTERISTIC, desk_codec.MOVE_WAKE)
         self._link.write(desk_codec.MOVE_CHARACTERISTIC, desk_codec.MOVE_STOP)
         self._write_glide_target()
-        self._glide_repeat = self._timers.every(GLIDE_REPEAT_MS, self._write_glide_target)
+        self._glide_repeat = self._timers.every(GLIDE_REPEAT_MS, self._on_glide_tick)
+
+    def _on_glide_tick(self):
+        offset, speed = self._frame
+        if speed == 0 and offset == self._glide_target:
+            self._end_glide("arrived")
+            self._halt()
+        else:
+            self._write_glide_target()
+
+    def _end_glide(self, state):
+        target = desk_codec.offset_to_height(self._glide_target, self._base)
+        self._timers.cancel(self._glide_repeat)
+        self._glide_target = self._glide_repeat = None
+        self._emit({"event": "glide", "state": state, "target": target})
+
+    def _halt(self):
+        self._link.write(desk_codec.MOVE_CHARACTERISTIC, desk_codec.MOVE_STOP)
+        self._link.write(desk_codec.GLIDE_CHARACTERISTIC, desk_codec.GLIDE_STOP)
 
     def _write_glide_target(self):
         self._link.write(
@@ -65,8 +84,7 @@ class DeskSession:
 
     def _stop(self):
         self._end_hold()
-        self._link.write(desk_codec.MOVE_CHARACTERISTIC, desk_codec.MOVE_STOP)
-        self._link.write(desk_codec.GLIDE_CHARACTERISTIC, desk_codec.GLIDE_STOP)
+        self._halt()
 
     def _release(self):
         if self._end_hold():
@@ -125,7 +143,7 @@ class DeskSession:
         decoded = desk_codec.decode_height(bytes(frame))
         if decoded is None or self._base is None:
             return
-        offset, speed = decoded
+        offset, speed = self._frame = decoded
         self._emit(
             {
                 "event": "height",
