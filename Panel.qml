@@ -7,10 +7,13 @@ import "DeskStore.js" as DeskStore
 Panel {
   id: root
   moduleName: "saidbenmoumen.idasen-kontrol"
+  ipcTarget: "saidbenmoumen.idasen-kontrol"
+  // The shell commands below answer the target, not the base's handler.
+  manageIpc: false
 
   // `omarchy agent look plugin` runs the widget under this name and without
-  // a bar. There the Desk, the helper and the state file are left alone, and
-  // the properties below are set from outside.
+  // a bar. There the Desk, the helper and the state file are left alone, no
+  // shell command is answered, and the properties below are set from outside.
   readonly property bool previewMode: moduleName === "preview"
 
   // The Desk store's state: see DeskStoreMember.
@@ -50,9 +53,26 @@ Panel {
     if (!previewMode) Util.execArgv(["omarchy-shell", "shell", "summon", "omarchy.bluetooth"])
   }
 
+  // A shell command reaches one copy of the widget, the first of the one per
+  // monitor. The shell knows which copy is open and which monitor is focused,
+  // so the panel is opened and closed through it, as a panel key binding does.
+  // False when the shell did not do it, which leaves it to the copy asked.
+  function askShell(method) {
+    var shell = bar ? bar.shell : null
+    return !!shell && typeof shell[method] === "function" && shell[method](ipcTarget, "{}") === true
+  }
+
   DeskStoreMember {
     id: store
     live: !root.previewMode
+  }
+
+  ShellIpc {
+    target: root.previewMode ? "" : root.ipcTarget
+
+    function open(): void { if (!root.askShell("summon")) root.open() }
+    function close(): void { if (!root.askShell("hide")) root.close() }
+    function toggle(): void { if (!root.askShell("toggle")) root.toggle() }
   }
 
   BarIconButton {
