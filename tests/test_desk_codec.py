@@ -3,6 +3,28 @@ import unittest
 from helper import desk_codec
 
 
+class WireConstantsTest(unittest.TestCase):
+    def test_desk_is_identified_by_the_linak_service(self):
+        self.assertEqual(desk_codec.LINAK_SERVICE, "99fa0001-338a-1024-8a49-009c0215f78a")
+
+    def test_characteristics(self):
+        self.assertEqual(desk_codec.MOVE_CHARACTERISTIC, "99fa0002-338a-1024-8a49-009c0215f78a")
+        self.assertEqual(desk_codec.HEIGHT_CHARACTERISTIC, "99fa0021-338a-1024-8a49-009c0215f78a")
+        self.assertEqual(desk_codec.GLIDE_CHARACTERISTIC, "99fa0031-338a-1024-8a49-009c0215f78a")
+        self.assertEqual(
+            desk_codec.CONFIGURATION_CHARACTERISTIC, "99fa0011-338a-1024-8a49-009c0215f78a"
+        )
+
+    def test_move_commands(self):
+        self.assertEqual(desk_codec.MOVE_UP, bytes.fromhex("4700"))
+        self.assertEqual(desk_codec.MOVE_DOWN, bytes.fromhex("4600"))
+        self.assertEqual(desk_codec.MOVE_STOP, bytes.fromhex("ff00"))
+        self.assertEqual(desk_codec.MOVE_WAKE, bytes.fromhex("fe00"))
+
+    def test_glide_stop(self):
+        self.assertEqual(desk_codec.GLIDE_STOP, bytes.fromhex("0180"))
+
+
 class HeightFrameTest(unittest.TestCase):
     def test_frame_captured_from_the_desk_at_rest(self):
         self.assertEqual(desk_codec.decode_height(bytes.fromhex("e1020000")), (737, 0))
