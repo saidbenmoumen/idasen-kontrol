@@ -10,7 +10,8 @@ Commands, one per line, words separated by whitespace:
                            HOLD_LAPSE_MS.
     release                end a Hold. Leaves a Glide running.
     nudge up | nudge down  one Nudge.
-    glide <mm>             Glide to a Height, clamped to the travel.
+    glide <mm>             Glide to a Height from 0 to MAX_HEIGHT_MM,
+                           clamped to the travel.
     stop                   end any movement.
 
 Events:
@@ -48,8 +49,6 @@ Everything runs on the caller's thread. An exception raised by the link is
 not caught.
 """
 
-import math
-
 from helper import desk_codec
 
 # The fallback base is 5 mm off on the probed Desk, so a slow reply is worth
@@ -78,6 +77,10 @@ STALL_MS = 1000
 # Each recovery pushes the Desk at whatever stopped it, so few.
 STALL_RECOVERIES = 2
 
+# No desk stands higher. A number outside this is not a Height, and the
+# command that carries it is refused before it can end a movement.
+MAX_HEIGHT_MM = 3000
+
 _MOVES = {"up": desk_codec.MOVE_UP, "down": desk_codec.MOVE_DOWN}
 
 
@@ -86,7 +89,7 @@ def _parse_height(word):
         height = float(word)
     except ValueError:
         return None
-    return height if math.isfinite(height) else None
+    return height if 0 <= height <= MAX_HEIGHT_MM else None
 
 
 class DeskSession:
@@ -243,10 +246,11 @@ class DeskSession:
         if self._base is None:
             self._refuse("not-ready", line)
             return
+        target = desk_codec.height_to_offset(height, self._base)
         self._end_hold()
         # No halt: the new Glide opens with its own stop.
         self._end_glide("cancelled", halt=False)
-        self._glide_target = desk_codec.height_to_offset(height, self._base)
+        self._glide_target = target
         self._glide_rest_ms = 0
         self._glide_recoveries = 0
         self._frame_is_fresh = False

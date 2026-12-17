@@ -425,6 +425,15 @@ class GlideTest(SessionTestCase):
         self.assertEqual(self.events, [{"event": "glide", "state": "started", "target": 625.0}])
         self.assertEqual(self.link.writes[-1], target("0000"))
 
+    def test_any_height_a_desk_could_stand_at_is_a_target(self):
+        for height, clamped in (("0", 625.0), ("3000", 1275.0)):
+            with self.subTest(height=height):
+                self.setUp()
+                self.start()
+                self.session.command("glide " + height)
+
+                self.assertEqual(self.events, [{"event": "glide", "state": "started", "target": clamped}])
+
     def test_a_clamped_glide_arrives_at_the_end_of_the_travel(self):
         self.start()
         self.session.command("glide 2000")
@@ -676,6 +685,10 @@ class ErrorTest(SessionTestCase):
         "glide nan",
         "glide inf",
         "glide 1e999",
+        "glide 1e308",
+        "glide -1e308",
+        "glide -0.1",
+        "glide 3000.1",
     )
 
     def test_a_malformed_command_is_reported_and_writes_nothing(self):
