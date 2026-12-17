@@ -388,6 +388,29 @@ class GlideTest(SessionTestCase):
 
         self.assertEqual(self.link.writes[-1], target("b603"))
 
+    def test_resting_half_a_millimetre_from_the_target_counts_as_arrival(self):
+        for offset in (945, 955):
+            with self.subTest(offset=offset):
+                self.setUp()
+                self.start()
+                self.session.command("glide 720")
+                self.link.report(offset, speed=0)
+                self.timers.advance(100)
+
+                self.assertEqual(self.glide_events()[-1]["state"], "arrived")
+
+    def test_resting_further_from_the_target_is_not_arrival(self):
+        for offset in (944, 956):
+            with self.subTest(offset=offset):
+                self.setUp()
+                self.start()
+                self.session.command("glide 720")
+                self.link.report(offset, speed=0)
+                self.timers.advance(100)
+
+                self.assertEqual(self.glide_events()[-1]["state"], "started")
+                self.assertEqual(self.link.writes[-1], target("b603"))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -4,6 +4,7 @@ BASE_QUERY_WAIT_MS = 1000
 HOLD_REPEAT_MS = 200
 HOLD_LAPSE_MS = 500
 GLIDE_REPEAT_MS = 100
+ARRIVAL_TOLERANCE = 5
 
 _MOVES = {"up": desk_codec.MOVE_UP, "down": desk_codec.MOVE_DOWN}
 
@@ -67,7 +68,7 @@ class DeskSession:
             self._read_height()
         self._frame_is_fresh = False
         offset, speed = self._frame
-        if speed == 0 and offset == self._glide_target:
+        if speed == 0 and abs(offset - self._glide_target) <= ARRIVAL_TOLERANCE:
             self._end_glide("arrived")
             self._halt()
         else:
