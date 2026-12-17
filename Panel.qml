@@ -41,6 +41,7 @@ Panel {
     return strings.t("bar.connected").arg(Commons.I18n.formatNumber(Math.round(heightMm / 10))).arg(name)
   }
 
+  readonly property string icon: "󱈹"
   readonly property QtObject strings: Translations { directory: Qt.resolvedUrl("i18n") }
 
   implicitWidth: button.implicitWidth
@@ -62,6 +63,19 @@ Panel {
     return !!shell && typeof shell[method] === "function" && shell[method](ipcTarget, "{}") === true
   }
 
+  // Passes on what the store answered: "" when it acted, the reason when it
+  // could not. A key binding has nowhere to show a reason, so it is notified.
+  function answer(reason, slotName) {
+    if (reason === "") return ""
+    // The name is whatever the binding passed: it is cut to a length, and
+    // goes in the headline, which notifications show as plain text.
+    var headline = reason === "unknown-slot"
+      ? strings.t("notify.unknownSlot").arg(DeskStore.cleanText(slotName))
+      : strings.t("notify.notConnected")
+    Util.execArgv(["omarchy-notification-send", "-g", icon, headline])
+    return reason
+  }
+
   DeskStoreMember {
     id: store
     live: !root.previewMode
@@ -73,13 +87,15 @@ Panel {
     function open(): void { if (!root.askShell("summon")) root.open() }
     function close(): void { if (!root.askShell("hide")) root.close() }
     function toggle(): void { if (!root.askShell("toggle")) root.toggle() }
+    function slot(name: string): string { return root.answer(DeskStore.glideToSlot(name), name) }
+    function stop(): string { return root.answer(DeskStore.stop(), "") }
   }
 
   BarIconButton {
     id: button
     anchors.fill: parent
     bar: root.bar
-    text: "󱈹"
+    text: root.icon
     dimmed: !root.deskConnected
     tooltipText: root.tooltipText
     onPressed: root.toggle()
