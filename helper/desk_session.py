@@ -2,6 +2,8 @@ from helper import desk_codec
 
 BASE_QUERY_WAIT_MS = 1000
 
+_MOVES = {"up": desk_codec.MOVE_UP, "down": desk_codec.MOVE_DOWN}
+
 
 class DeskSession:
     def __init__(self, link, timers, emit):
@@ -19,6 +21,11 @@ class DeskSession:
             desk_codec.CONFIGURATION_CHARACTERISTIC,
             desk_codec.encode_configuration_query(desk_codec.BASE_HEIGHT_QUERY),
         )
+
+    def command(self, line):
+        verb, direction = line.split()
+        if verb == "nudge":
+            self._link.write(desk_codec.MOVE_CHARACTERISTIC, _MOVES[direction])
 
     def _on_configuration(self, reply):
         if self._base is not None:

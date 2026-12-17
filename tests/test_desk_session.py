@@ -190,5 +190,21 @@ class HeightTest(SessionTestCase):
         self.assertEqual(self.events, [])
 
 
+class NudgeTest(SessionTestCase):
+    def test_sends_one_move_and_no_stop(self):
+        self.start()
+        self.session.command("nudge up")
+        self.timers.advance(5000)
+
+        self.assertEqual(self.link.writes, [(MOVE, bytes.fromhex("4700"))])
+
+    def test_down(self):
+        self.start()
+        self.session.command("nudge down")
+        self.timers.advance(5000)
+
+        self.assertEqual(self.link.writes, [(MOVE, bytes.fromhex("4600"))])
+
+
 if __name__ == "__main__":
     unittest.main()
