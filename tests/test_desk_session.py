@@ -353,6 +353,41 @@ class GlideTest(SessionTestCase):
         self.assertEqual(len(self.link.writes), 6)
         self.assertEqual(len(self.glide_events()), 2)
 
+    def test_arrives_even_when_the_desk_sends_no_final_frame(self):
+        self.start()
+        self.session.command("glide 720")
+        self.link.report(940, speed=120)
+        self.timers.advance(100)
+        self.link.rest_at(950)
+        self.timers.advance(100)
+
+        self.assertEqual(self.glide_events()[-1], {"event": "glide", "state": "arrived", "target": 720.0})
+        self.assertIn({"event": "height", "height": 720.0, "moving": False}, self.events)
+
+    def test_arrives_at_once_when_the_desk_is_already_there(self):
+        self.link.rest_at(950)
+        self.start()
+        self.session.command("glide 720")
+        self.timers.advance(100)
+
+        self.assertEqual(
+            self.events,
+            [
+                {"event": "glide", "state": "started", "target": 720.0},
+                {"event": "glide", "state": "arrived", "target": 720.0},
+            ],
+        )
+
+    def test_does_not_read_the_height_while_frames_keep_arriving(self):
+        self.start()
+        self.session.command("glide 720")
+        self.link.read = None
+        for offset in (760, 790, 820):
+            self.link.report(offset, speed=300)
+            self.timers.advance(100)
+
+        self.assertEqual(self.link.writes[-1], target("b603"))
+
 
 if __name__ == "__main__":
     unittest.main()

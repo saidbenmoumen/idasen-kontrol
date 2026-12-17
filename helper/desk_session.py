@@ -21,6 +21,7 @@ class DeskSession:
         self._glide_target = None
         self._glide_repeat = None
         self._frame = None
+        self._frame_is_fresh = False
 
     def start(self):
         self._link.subscribe(desk_codec.CONFIGURATION_CHARACTERISTIC, self._on_configuration)
@@ -57,9 +58,14 @@ class DeskSession:
         self._link.write(desk_codec.MOVE_CHARACTERISTIC, desk_codec.MOVE_WAKE)
         self._link.write(desk_codec.MOVE_CHARACTERISTIC, desk_codec.MOVE_STOP)
         self._write_glide_target()
+        self._frame_is_fresh = False
         self._glide_repeat = self._timers.every(GLIDE_REPEAT_MS, self._on_glide_tick)
 
     def _on_glide_tick(self):
+        # The Desk is silent at rest, so a tick without a frame asks it.
+        if not self._frame_is_fresh:
+            self._read_height()
+        self._frame_is_fresh = False
         offset, speed = self._frame
         if speed == 0 and offset == self._glide_target:
             self._end_glide("arrived")
@@ -137,11 +143,20 @@ class DeskSession:
                 "base": self._base,
             }
         )
-        self._on_height(self._link.read(desk_codec.HEIGHT_CHARACTERISTIC))
+        self._read_height()
 
     def _on_height(self, frame):
+        self._frame_is_fresh = True
+        self._take_frame(frame, repeats=True)
+
+    def _read_height(self):
+        self._take_frame(self._link.read(desk_codec.HEIGHT_CHARACTERISTIC), repeats=False)
+
+    def _take_frame(self, frame, repeats):
         decoded = desk_codec.decode_height(bytes(frame))
         if decoded is None or self._base is None:
+            return
+        if decoded == self._frame and not repeats:
             return
         offset, speed = self._frame = decoded
         self._emit(
