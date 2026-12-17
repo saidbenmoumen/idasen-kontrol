@@ -79,6 +79,39 @@ class MissingBindingTest(unittest.TestCase):
             [{"event": "error", "reason": "missing-binding", "packages": ["python-dbus"]}],
         )
 
+    def test_discovery_names_the_package_of_a_missing_glib_binding(self):
+        code, events, _ = run_helper("discover", env=self.bindings(gi=False))
+
+        self.assertEqual(code, 3)
+        self.assertEqual(
+            events,
+            [{"event": "error", "reason": "missing-binding", "packages": ["python-gobject"]}],
+        )
+
+    def test_discovery_names_both_packages_in_one_error(self):
+        code, events, _ = run_helper("discover", env=self.bindings(dbus=False, gi=False))
+
+        self.assertEqual(code, 3)
+        self.assertEqual(
+            events,
+            [
+                {
+                    "event": "error",
+                    "reason": "missing-binding",
+                    "packages": ["python-dbus", "python-gobject"],
+                }
+            ],
+        )
+
+    def test_serve_mode_reports_a_missing_binding_the_same_way(self):
+        code, events, _ = run_helper("serve", "DE:AC:1F:C5:EE:08", env=self.bindings(gi=False))
+
+        self.assertEqual(code, 3)
+        self.assertEqual(
+            events,
+            [{"event": "error", "reason": "missing-binding", "packages": ["python-gobject"]}],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

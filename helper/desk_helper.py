@@ -40,7 +40,7 @@ def missing_packages():
 
 
 def main(arguments):
-    if arguments != ["discover"]:
+    if arguments != ["discover"] and arguments[:1] != ["serve"]:
         sys.stderr.write(USAGE)
         emit({"event": "error", "reason": "usage"})
         return EXIT_USAGE
