@@ -83,6 +83,18 @@ test("adding a Slot with an unusable name or Height changes nothing", () => {
   assert.deepEqual(plain(SlotModel.addSlot(slots, "Stand", undefined)), unchanged);
 });
 
+test("a Height is from the floor up to 3 metres, and nothing else is saved", () => {
+  const slots = [{ name: "Sit", heightMm: 720 }];
+  const unchanged = [{ name: "Sit", heightMm: 720 }];
+  assert.deepEqual(plain(SlotModel.addSlot(slots, "Top", 3000)),
+    [{ name: "Sit", heightMm: 720 }, { name: "Top", heightMm: 3000 }]);
+  [3000.1, 1e21, 1e308, -0.1, -1e308].forEach(heightMm => {
+    assert.deepEqual(plain(SlotModel.addSlot(slots, "Stand", heightMm)), unchanged, String(heightMm));
+    assert.deepEqual(plain(SlotModel.setSlotHeight(slots, "Sit", heightMm)), unchanged, String(heightMm));
+    assert.deepEqual(plain(SlotModel.slotsFromStored([{ name: "Stand", heightMm }])), [], String(heightMm));
+  });
+});
+
 test("a Slot is found by name ignoring case and surrounding spaces", () => {
   const slots = [{ name: "Sit", heightMm: 720 }, { name: "Stand up", heightMm: 1100 }];
   assert.deepEqual(plain(SlotModel.findSlot(slots, "Sit")), { name: "Sit", heightMm: 720 });
