@@ -92,5 +92,34 @@ class HeightTest(unittest.TestCase):
         self.assertEqual(desk_codec.height_to_offset(1300.0, 625.0), 6750)
 
 
+class ConfigurationTest(unittest.TestCase):
+    def test_query_carries_the_id_between_fixed_bytes(self):
+        self.assertEqual(desk_codec.encode_configuration_query(0x81), bytes.fromhex("7f8100"))
+        self.assertEqual(desk_codec.encode_configuration_query(0x80), bytes.fromhex("7f8000"))
+
+    def test_base_height_query_is_id_81(self):
+        self.assertEqual(
+            desk_codec.encode_configuration_query(desk_codec.BASE_HEIGHT_QUERY),
+            bytes.fromhex("7f8100"),
+        )
+
+    def test_base_height_reply_captured_from_the_desk(self):
+        self.assertEqual(desk_codec.decode_base_height(bytes.fromhex("0103016a18")), 625.0)
+
+    def test_base_height_reply_of_the_fallback_base(self):
+        self.assertEqual(desk_codec.decode_base_height(bytes.fromhex("0103013818")), 620.0)
+
+    def test_short_base_height_reply_is_rejected(self):
+        for reply in ("", "01", "0103", "010301", "0103016a"):
+            with self.subTest(reply=reply):
+                self.assertIsNone(desk_codec.decode_base_height(bytes.fromhex(reply)))
+
+    def test_long_base_height_reply_is_rejected(self):
+        self.assertIsNone(desk_codec.decode_base_height(bytes.fromhex("0103016a1800")))
+
+    def test_base_height_reply_not_marked_valid_is_rejected(self):
+        self.assertIsNone(desk_codec.decode_base_height(bytes.fromhex("0003016a18")))
+
+
 if __name__ == "__main__":
     unittest.main()
