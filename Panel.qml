@@ -26,7 +26,6 @@ Panel {
   property alias glideState: store.glideState
   property alias glideTargetMm: store.glideTargetMm
   property alias slots: store.slots
-  property alias stayDisconnected: store.stayDisconnected
   property alias helperError: store.helperError
   property alias missingPackages: store.missingPackages
 

@@ -28,7 +28,6 @@ Item {
   property real glideTargetMm: 0
   // [{ name, heightMm }], lowest first.
   property var slots: []
-  property bool stayDisconnected: false
   // "", or the reason of the error that last ended the helper. It is
   // forgotten when the Desk connects or disconnects, except for
   // "missing-binding", which stays, with the packages to install.
@@ -113,7 +112,6 @@ Item {
     // The lists are replaced when they change, never edited, so the same list
     // is no news to the views bound to it.
     if (slots !== state.slots) slots = state.slots
-    stayDisconnected = state.stayDisconnected
     helperError = state.helperError
     if (missingPackages !== state.missingPackages) missingPackages = state.missingPackages
   }

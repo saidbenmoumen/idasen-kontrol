@@ -399,25 +399,9 @@ function addSlot(name) {
   return problem
 }
 
-function renameSlot(name, newName) {
-  if (!stateLoaded) return "not-loaded"
-  if (!SlotModel.findSlot(state.slots, name)) return "unknown-slot"
-  var problem = SlotModel.validateName(state.slots, newName, name)
-  if (problem === "") setSlots(SlotModel.renameSlot(state.slots, name, newName))
-  return problem
-}
-
-// Move a Slot to the live Height. Also answers "moving".
-function resetSlot(name) {
-  if (!stateLoaded) return "not-loaded"
-  if (!SlotModel.findSlot(state.slots, name)) return "unknown-slot"
-  var problem = restingProblem()
-  if (problem === "") setSlots(SlotModel.setSlotHeight(state.slots, name, state.heightMm))
-  return problem
-}
-
 // Rename a Slot and, when asked to, move it to the live Height: both or
-// neither. Answers as renameSlot() and resetSlot() do.
+// neither. Also answers "unknown-slot", as addSlot() does for the new name,
+// and "moving" when the Height was to change.
 function editSlot(name, newName, useCurrentHeight) {
   if (!stateLoaded) return "not-loaded"
   if (!SlotModel.findSlot(state.slots, name)) return "unknown-slot"
