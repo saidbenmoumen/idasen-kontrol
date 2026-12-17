@@ -24,5 +24,31 @@
   "slots.addHint": "Add a slot",
   "slots.editHint": "Edit this slot",
   "slots.empty": "No slots yet. Move the desk to a height you like, then press + to add your first slot.",
-  "slots.height": "%1 cm"
+  "slots.height": "%1 cm",
+  "form.addTitle": "NEW SLOT",
+  "form.editTitle": "EDIT SLOT",
+  "form.namePlaceholder": "Name",
+  "form.addNote": "The slot is saved at the current height.",
+  "form.waitingForHeight": "Waiting for the desk's height…",
+  "form.waitingForRest": "Waiting for the desk to stop…",
+  "form.nameEmpty": "Give the slot a name.",
+  "form.nameTaken": "Another slot already has this name.",
+  "form.nameTooLong": {
+    "one": "A name can be %1 character at most.",
+    "other": "A name can be %1 characters at most."
+  },
+  "form.refused": "That did not work. Try again.",
+  "form.savedHeight": "Saved at %1 cm",
+  "form.heightKept": "Saving keeps the slot at %1 cm.",
+  "form.heightChanges": "Saving moves the slot to %1 cm.",
+  "form.useCurrentHeight": "Use current height",
+  "form.useCurrentHeightHint": "Move this slot to the desk's current height when you save",
+  "form.save": "Save",
+  "form.saveHint": "Save (Enter)",
+  "form.cancel": "Cancel",
+  "form.cancelHint": "Cancel (Esc)",
+  "form.delete": "Delete",
+  "form.upHint": "Up: tap to nudge, hold to move (↑)",
+  "form.downHint": "Down: tap to nudge, hold to move (↓)",
+  "form.stopHint": "Stop the desk"
 }
