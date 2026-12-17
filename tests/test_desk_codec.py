@@ -113,6 +113,13 @@ class HeightTest(unittest.TestCase):
         self.assertEqual(desk_codec.height_to_offset(600.0, 625.0), -250)
         self.assertEqual(desk_codec.height_to_offset(1300.0, 625.0), 6750)
 
+    def test_every_offset_in_the_travel_survives_the_trip_through_height(self):
+        for base_mm in (620.0, 625.0, 612.3):
+            for offset in range(0, 6501):
+                height_mm = desk_codec.offset_to_height(offset, base_mm)
+                if desk_codec.height_to_offset(height_mm, base_mm) != offset:
+                    self.fail(f"offset {offset} on base {base_mm} came back changed")
+
 
 class ConfigurationTest(unittest.TestCase):
     def test_query_carries_the_id_between_fixed_bytes(self):

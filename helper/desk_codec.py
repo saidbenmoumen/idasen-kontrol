@@ -1,3 +1,9 @@
+"""Bytes exchanged with the Desk.
+
+Offsets are whole tenths of a millimetre above the Desk's base; Heights and
+bases are millimetres. Decoders return None for a frame they cannot read.
+"""
+
 import struct
 
 LINAK_SERVICE = "99fa0001-338a-1024-8a49-009c0215f78a"
