@@ -19,5 +19,10 @@
   "panel.upHint": "Up: tap to nudge, hold to move (↑ or K)",
   "panel.downHint": "Down: tap to nudge, hold to move (↓ or J)",
   "panel.stop": "Stop",
-  "panel.stopHint": "Stop the desk (Space)"
+  "panel.stopHint": "Stop the desk (Space)",
+  "slots.title": "SLOTS",
+  "slots.addHint": "Add a slot",
+  "slots.editHint": "Edit this slot",
+  "slots.empty": "No slots yet. Move the desk to a height you like, then press + to add your first slot.",
+  "slots.height": "%1 cm"
 }
