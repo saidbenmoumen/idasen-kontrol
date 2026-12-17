@@ -20,6 +20,10 @@ WAKE = (MOVE, bytes.fromhex("fe00"))
 GLIDE_STOP = (GLIDE, bytes.fromhex("0180"))
 
 
+def target(hex_bytes):
+    return (GLIDE, bytes.fromhex(hex_bytes))
+
+
 def height_frame(offset, speed=0):
     return struct.pack("<Hh", offset, speed)
 
@@ -110,6 +114,9 @@ class SessionTestCase(unittest.TestCase):
         self.link.notify(CONFIGURATION, BASE_REPLY)
         self.events.clear()
         self.link.writes.clear()
+
+    def glide_events(self):
+        return [event for event in self.events if event["event"] == "glide"]
 
 
 class StartTest(SessionTestCase):
@@ -305,6 +312,25 @@ class StopTest(SessionTestCase):
         self.timers.advance(5000)
 
         self.assertEqual(self.link.writes, [UP, STOP, GLIDE_STOP])
+
+
+class GlideTest(SessionTestCase):
+    # With the base at 625.0 mm, 720.0 mm is offset 950, which is b6 03 on the wire.
+
+    def test_wakes_stops_then_repeats_the_target(self):
+        self.start()
+        self.session.command("glide 720")
+
+        self.assertEqual(self.events, [{"event": "glide", "state": "started", "target": 720.0}])
+        self.assertEqual(self.link.writes, [WAKE, STOP, target("b603")])
+
+        self.link.report(760, speed=300)
+        self.timers.advance(100)
+        self.link.report(790, speed=300)
+        self.timers.advance(100)
+
+        self.assertEqual(self.link.writes, [WAKE, STOP] + [target("b603")] * 3)
+        self.assertEqual(self.glide_events(), [{"event": "glide", "state": "started", "target": 720.0}])
 
 
 if __name__ == "__main__":

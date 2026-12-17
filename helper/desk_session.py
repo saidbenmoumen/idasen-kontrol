@@ -3,6 +3,7 @@ from helper import desk_codec
 BASE_QUERY_WAIT_MS = 1000
 HOLD_REPEAT_MS = 200
 HOLD_LAPSE_MS = 500
+GLIDE_REPEAT_MS = 100
 
 _MOVES = {"up": desk_codec.MOVE_UP, "down": desk_codec.MOVE_DOWN}
 
@@ -17,6 +18,8 @@ class DeskSession:
         self._hold = None
         self._hold_repeat = None
         self._hold_lapse = None
+        self._glide_target = None
+        self._glide_repeat = None
 
     def start(self):
         self._link.subscribe(desk_codec.CONFIGURATION_CHARACTERISTIC, self._on_configuration)
@@ -33,10 +36,32 @@ class DeskSession:
             self._release()
         elif words == ["stop"]:
             self._stop()
+        elif words[0] == "glide":
+            self._glide(float(words[1]))
         elif words[0] == "nudge":
             self._move(words[1])
         elif words[0] == "hold":
             self._hold_on(words[1])
+
+    def _glide(self, height):
+        offset = desk_codec.height_to_offset(height, self._base)
+        self._glide_target = offset
+        self._emit(
+            {
+                "event": "glide",
+                "state": "started",
+                "target": desk_codec.offset_to_height(offset, self._base),
+            }
+        )
+        self._link.write(desk_codec.MOVE_CHARACTERISTIC, desk_codec.MOVE_WAKE)
+        self._link.write(desk_codec.MOVE_CHARACTERISTIC, desk_codec.MOVE_STOP)
+        self._write_glide_target()
+        self._glide_repeat = self._timers.every(GLIDE_REPEAT_MS, self._write_glide_target)
+
+    def _write_glide_target(self):
+        self._link.write(
+            desk_codec.GLIDE_CHARACTERISTIC, desk_codec.encode_glide_target(self._glide_target)
+        )
 
     def _stop(self):
         self._end_hold()
