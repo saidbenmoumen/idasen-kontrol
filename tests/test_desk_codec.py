@@ -22,5 +22,22 @@ class HeightFrameTest(unittest.TestCase):
         self.assertIsNone(desk_codec.decode_height(bytes.fromhex("e102000000")))
 
 
+class GlideTargetTest(unittest.TestCase):
+    def test_target_is_the_offset_little_endian(self):
+        self.assertEqual(desk_codec.encode_glide_target(737), bytes.fromhex("e102"))
+
+    def test_target_at_the_lowest_height(self):
+        self.assertEqual(desk_codec.encode_glide_target(0), bytes.fromhex("0000"))
+
+    def test_target_at_the_top_of_the_travel(self):
+        self.assertEqual(desk_codec.encode_glide_target(6500), bytes.fromhex("6419"))
+
+    def test_target_reads_back_as_the_height_frame_of_a_desk_that_arrived(self):
+        for offset in (0, 1, 255, 256, 737, 6500):
+            with self.subTest(offset=offset):
+                frame = desk_codec.encode_glide_target(offset) + bytes.fromhex("0000")
+                self.assertEqual(desk_codec.decode_height(frame), (offset, 0))
+
+
 if __name__ == "__main__":
     unittest.main()
