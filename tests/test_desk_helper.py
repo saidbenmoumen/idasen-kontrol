@@ -63,6 +63,20 @@ class UsageTest(unittest.TestCase):
         self.assertEqual(events, [{"event": "error", "reason": "usage"}])
         self.assertIn("usage:", stderr)
 
+    def test_malformed_arguments_are_usage_errors(self):
+        for arguments in (
+            ["fly"],
+            ["discover", "DE:AC:1F:C5:EE:08"],
+            ["serve"],
+            ["serve", "DE:AC:1F:C5:EE:08", "DE:AC:1F:C5:EE:09"],
+        ):
+            with self.subTest(arguments=arguments):
+                code, events, stderr = run_helper(*arguments)
+
+                self.assertEqual(code, 2)
+                self.assertEqual(events, [{"event": "error", "reason": "usage"}])
+                self.assertIn("usage:", stderr)
+
 
 class MissingBindingTest(unittest.TestCase):
     def bindings(self, **present):
