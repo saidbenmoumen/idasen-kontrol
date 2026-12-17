@@ -30,7 +30,11 @@ Panel {
   property alias helperError: store.helperError
   property alias missingPackages: store.missingPackages
 
+  // Without a binding the helper cannot run: see DeskView.
+  readonly property bool blocked: helperError === "missing-binding"
+
   readonly property string tooltipText: {
+    if (blocked) return strings.tn("bar.missingBinding", missingPackages.length)
     if (!deskConnected) {
       if (!deskPaired) return strings.t("bar.notPaired")
       return strings.t(deskConnecting ? "bar.connecting" : "bar.disconnected")
@@ -96,7 +100,7 @@ Panel {
     anchors.fill: parent
     bar: root.bar
     text: root.icon
-    dimmed: !root.deskConnected
+    dimmed: !root.deskConnected || root.blocked
     tooltipText: root.tooltipText
     onPressed: root.toggle()
   }
@@ -126,6 +130,8 @@ Panel {
       glideTargetMm: root.glideTargetMm
       holdRepeatMs: DeskStore.HOLD_REPEAT_MS
       slots: root.slots
+      helperError: root.helperError
+      missingPackages: root.missingPackages
       foreground: root.bar ? root.bar.foreground : Commons.Color.foreground
       urgent: root.bar ? root.bar.urgent : Commons.Color.urgent
       fontFamily: root.bar ? root.bar.fontFamily : Style.font.family

@@ -4,12 +4,21 @@
   "bar.disconnected": "Desk disconnected",
   "bar.connecting": "Connecting to the desk…",
   "bar.connected": "%2 · %1 cm",
+  "bar.missingBinding": {
+    "one": "Desk: a package is missing",
+    "other": "Desk: packages are missing"
+  },
   "panel.notPaired": "Not paired",
   "panel.disconnected": "Disconnected",
   "panel.connecting": "Connecting…",
   "panel.connected": "Connected",
   "panel.moving": "Moving",
   "panel.gliding": "Gliding to %1 cm",
+  "panel.notResponding": "Not responding",
+  "panel.missingBinding": {
+    "one": "Package missing",
+    "other": "Packages missing"
+  },
   "panel.pairHint": "Pair your desk in the Bluetooth panel to control it from here.",
   "panel.openBluetooth": "Open Bluetooth",
   "panel.connect": "Connect",
@@ -20,6 +29,13 @@
   "panel.downHint": "Down: tap to nudge, hold to move (↓ or J)",
   "panel.stop": "Stop",
   "panel.stopHint": "Stop the desk (Space)",
+  "missing.install": {
+    "one": "A package this plugin needs to talk to the desk is not installed. Install it from a terminal:",
+    "other": "Packages this plugin needs to talk to the desk are not installed. Install them from a terminal:"
+  },
+  "missing.installCommand": "omarchy pkg add %1",
+  "missing.restart": "Then restart the shell. The plugin does not check again until then.",
+  "missing.restartCommand": "omarchy restart shell",
   "slots.title": "SLOTS",
   "slots.addHint": "Add a slot",
   "slots.editHint": "Edit this slot",
