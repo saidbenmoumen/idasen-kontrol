@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "saidbenmoumen.idasen-kontrol",
+  "name": "Idasen Kontrol",
+  "version": "1.0.0",
+  "author": "Said Benmoumen",
+  "description": "Control an IKEA Idasen standing desk from the Omarchy bar.",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "Panel.qml"
+  },
+  "barWidget": {
+    "displayName": "Idasen Kontrol",
+    "description": "IKEA Idasen standing desk panel: height, movement, and saved slots.",
+    "category": "System",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}
