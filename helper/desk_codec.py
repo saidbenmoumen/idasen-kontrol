@@ -1,5 +1,9 @@
 import struct
 
+_HEIGHT_FRAME = struct.Struct("<Hh")
+
 
 def decode_height(frame):
-    return struct.unpack("<Hh", frame)
+    if len(frame) != _HEIGHT_FRAME.size:
+        return None
+    return _HEIGHT_FRAME.unpack(frame)
