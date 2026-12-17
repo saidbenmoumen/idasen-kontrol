@@ -3,6 +3,7 @@ import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
 import "DeskStore.js" as DeskStore
+import "SlotModel.js" as SlotModel
 
 Panel {
   id: root
@@ -40,7 +41,7 @@ Panel {
     }
     var name = deskName !== "" ? deskName : strings.t("desk.name")
     if (heightMm <= 0) return name
-    var centimetres = Commons.I18n.formatNumber(Math.round(heightMm / 10))
+    var centimetres = Commons.I18n.formatNumber(SlotModel.centimetres(heightMm))
     return DeskStore.fillText(strings.t("bar.connected"), [centimetres, name])
   }
 

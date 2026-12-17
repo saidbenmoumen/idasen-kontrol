@@ -260,6 +260,16 @@ test("partly bad stored data yields only the valid Slots", () => {
   ]);
 });
 
+test("a Height is shown in whole centimetres, the nearest", () => {
+  assert.equal(SlotModel.centimetres(1120), 112);
+  assert.equal(SlotModel.centimetres(1123.4), 112);
+  assert.equal(SlotModel.centimetres(1124.9), 112);
+  assert.equal(SlotModel.centimetres(1125), 113);
+  assert.equal(SlotModel.centimetres(698.7), 70);
+  assert.equal(SlotModel.centimetres(625), 63);
+  assert.equal(SlotModel.centimetres(0), 0);
+});
+
 test("a Slot at the lowest Height behaves like any other", () => {
   // 625 mm is the Desk's base height, offset 0. The 0 mm Slot guards against
   // the old app's bug of reading a zero as "empty".

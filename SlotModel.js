@@ -42,6 +42,11 @@ function sortedSlots(slots) {
   return out
 }
 
+// A Height is shown in whole centimetres: the number to format.
+function centimetres(heightMm) {
+  return Math.round(heightMm / 10)
+}
+
 function isHeight(heightMm) {
   return typeof heightMm === "number" && heightMm >= 0 && heightMm <= MAX_HEIGHT_MM
 }
