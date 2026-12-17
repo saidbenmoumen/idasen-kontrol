@@ -76,6 +76,7 @@ Panel {
     contentHeight: panel.fittedContentHeight(panel.loadedContentHeight)
 
     content: DeskView {
+      id: deskView
       anchors.fill: parent
       strings: root.strings
       panelOpen: root.opened
@@ -88,7 +89,9 @@ Panel {
       glideState: root.glideState
       glideTargetMm: root.glideTargetMm
       holdRepeatMs: DeskStore.HOLD_REPEAT_MS
+      slots: root.slots
       foreground: root.bar ? root.bar.foreground : Commons.Color.foreground
+      urgent: root.bar ? root.bar.urgent : Commons.Color.urgent
       fontFamily: root.bar ? root.bar.fontFamily : Style.font.family
       onCloseRequested: root.close()
       onTabRequested: function(direction) { root.switchPanel(direction) }
@@ -99,6 +102,12 @@ Panel {
       onHoldRequested: function(direction) { DeskStore.hold(direction) }
       onReleaseRequested: DeskStore.release()
       onStopRequested: DeskStore.stop()
+      onGlideRequested: function(slotName) { DeskStore.glideToSlot(slotName) }
+      onAddSlotRequested: function(name) { deskView.formAnswered(DeskStore.addSlot(name)) }
+      onEditSlotRequested: function(slotName, newName, useCurrentHeight) {
+        deskView.formAnswered(DeskStore.editSlot(slotName, newName, useCurrentHeight))
+      }
+      onDeleteSlotRequested: function(slotName) { deskView.formAnswered(DeskStore.deleteSlot(slotName)) }
     }
   }
 }

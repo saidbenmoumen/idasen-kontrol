@@ -14,6 +14,9 @@ Column {
   property bool deskMoving: false
   // "" or the direction of the press under way, see MoveControls.
   property string heldDirection: ""
+  // Set while a form has the keyboard: only the arrow keys move the Desk
+  // then, and no key stops it.
+  property bool formMode: false
   property color foreground: Commons.Color.foreground
   property color accent: Commons.Color.accent
   property string fontFamily: Style.font.family
@@ -47,8 +50,8 @@ Column {
       anchors.verticalCenter: parent.verticalCenter
       enabled: view.canMove
       heldDirection: view.heldDirection
-      upHint: view.strings.t("panel.upHint")
-      downHint: view.strings.t("panel.downHint")
+      upHint: view.strings.t(view.formMode ? "form.upHint" : "panel.upHint")
+      downHint: view.strings.t(view.formMode ? "form.downHint" : "panel.downHint")
       foreground: view.foreground
       accent: view.accent
       fontFamily: view.fontFamily
@@ -62,7 +65,7 @@ Column {
     width: parent.width
     iconText: "󰓛"
     text: view.strings.t("panel.stop")
-    tooltipText: view.strings.t("panel.stopHint")
+    tooltipText: view.strings.t(view.formMode ? "form.stopHint" : "panel.stopHint")
     bordered: true
     active: view.deskMoving
     enabled: view.canMove

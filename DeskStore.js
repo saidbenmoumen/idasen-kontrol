@@ -411,6 +411,19 @@ function resetSlot(name) {
   return problem
 }
 
+// Rename a Slot and, when asked to, move it to the live Height: both or
+// neither. Answers as renameSlot() and resetSlot() do.
+function editSlot(name, newName, useCurrentHeight) {
+  if (!stateLoaded) return "not-loaded"
+  if (!SlotModel.findSlot(state.slots, name)) return "unknown-slot"
+  var problem = SlotModel.validateName(state.slots, newName, name) || (useCurrentHeight ? restingProblem() : "")
+  if (problem !== "") return problem
+  var slots = SlotModel.renameSlot(state.slots, name, newName)
+  if (useCurrentHeight) slots = SlotModel.setSlotHeight(slots, newName, state.heightMm)
+  setSlots(slots)
+  return ""
+}
+
 function deleteSlot(name) {
   if (!stateLoaded) return "not-loaded"
   if (!SlotModel.findSlot(state.slots, name)) return "unknown-slot"
