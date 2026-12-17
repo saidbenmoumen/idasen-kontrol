@@ -71,3 +71,23 @@ test("Slots at equal Heights keep the order they were given in", () => {
   assert.deepEqual(plain(SlotModel.addSlot(slots, "Delta", 800)).map(slot => slot.name),
     ["Sit", "Bravo", "Alpha", "Charlie", "Delta", "Stand"]);
 });
+
+test("adding a Slot with an unusable name or Height changes nothing", () => {
+  const slots = [{ name: "Sit", heightMm: 720 }];
+  const unchanged = [{ name: "Sit", heightMm: 720 }];
+  assert.deepEqual(plain(SlotModel.addSlot(slots, "", 900)), unchanged);
+  assert.deepEqual(plain(SlotModel.addSlot(slots, "sit", 900)), unchanged);
+  assert.deepEqual(plain(SlotModel.addSlot(slots, "abcdefghijklmnopqrstuvwxy", 900)), unchanged);
+  assert.deepEqual(plain(SlotModel.addSlot(slots, "Stand", NaN)), unchanged);
+  assert.deepEqual(plain(SlotModel.addSlot(slots, "Stand", "1100")), unchanged);
+  assert.deepEqual(plain(SlotModel.addSlot(slots, "Stand", undefined)), unchanged);
+});
+
+test("a Slot is found by name ignoring case and surrounding spaces", () => {
+  const slots = [{ name: "Sit", heightMm: 720 }, { name: "Stand up", heightMm: 1100 }];
+  assert.deepEqual(plain(SlotModel.findSlot(slots, "Sit")), { name: "Sit", heightMm: 720 });
+  assert.deepEqual(plain(SlotModel.findSlot(slots, "  sTAND UP ")), { name: "Stand up", heightMm: 1100 });
+  assert.equal(SlotModel.findSlot(slots, "Standup"), null);
+  assert.equal(SlotModel.findSlot(slots, ""), null);
+  assert.equal(SlotModel.findSlot([], "Sit"), null);
+});

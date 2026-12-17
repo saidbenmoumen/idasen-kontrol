@@ -38,6 +38,16 @@ function sortedSlots(slots) {
   return out
 }
 
+function isHeight(heightMm) {
+  return typeof heightMm === "number" && isFinite(heightMm)
+}
+
 function addSlot(slots, name, heightMm) {
+  if (validateName(slots, name) !== "" || !isHeight(heightMm)) return sortedSlots(slots)
   return sortedSlots(slots.concat([{ name: cleanName(name), heightMm: heightMm }]))
+}
+
+function findSlot(slots, name) {
+  var index = indexOfName(slots, name)
+  return index === -1 ? null : { name: slots[index].name, heightMm: slots[index].heightMm }
 }
