@@ -2,7 +2,8 @@
 # Renders the panel's views offscreen, one image per state, to look at them
 # without loading the plugin into a shell. The states are tests/look-states.json.
 #
-#   tests/look [--out <directory>] [state...]     every state when none is named
+#   tests/look [--out <directory>] [state...]     every state when none is named,
+#                                                 into $TMPDIR/idasen-kontrol-look
 #   tests/look --list
 #
 # Only the views are loaded, with the properties a state gives them: no Desk
@@ -13,7 +14,7 @@ set -uo pipefail
 
 repo_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 states_file="$repo_root/tests/look-states.json"
-out=/tmp/opencode/idasen-kontrol-look
+out=${TMPDIR:-/tmp}/idasen-kontrol-look
 names=()
 
 while (( $# )); do
