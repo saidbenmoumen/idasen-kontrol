@@ -296,6 +296,9 @@ class Loop:
     def cancel(self, timer):
         GLib.source_remove(timer)
 
+    def now(self):
+        return GLib.get_monotonic_time() // 1000
+
     def read_lines(self, descriptor, on_line, on_end):
         """Call on_line(text) for each complete line read from the
         descriptor, then on_end() once at its end."""

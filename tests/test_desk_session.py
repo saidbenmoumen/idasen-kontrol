@@ -32,17 +32,22 @@ class FakeLink:
     name = "Desk 0936"
     address = "DE:AC:1F:C5:EE:08"
 
-    def __init__(self, offset=737):
+    def __init__(self, timers, offset=737):
         self.writes = []
         self.frame = height_frame(offset)
+        # How long a write or a read blocks: about 100 for the real Desk.
+        self.call_ms = 0
+        self._timers = timers
         self._subscribers = {}
 
     def write(self, uuid, data):
+        self._timers.pass_time(self.call_ms)
         self.writes.append((uuid, bytes(data)))
 
     def read(self, uuid):
         if uuid != HEIGHT:
             raise AssertionError(f"unexpected read of {uuid}")
+        self._timers.pass_time(self.call_ms)
         return self.frame
 
     def subscribe(self, uuid, callback):
@@ -62,9 +67,16 @@ class FakeLink:
 
 class FakeTimers:
     def __init__(self):
-        self.now = 0
+        self._now = 0
         self._timers = {}
         self._handles = 0
+
+    def now(self):
+        return self._now
+
+    def pass_time(self, ms):
+        """Time spent inside a callback, which no timer interrupts."""
+        self._now += ms
 
     def after(self, ms, callback):
         return self._add(ms, None, callback)
@@ -78,41 +90,50 @@ class FakeTimers:
         del self._timers[handle]
 
     def advance(self, ms):
-        end = self.now + ms
+        end = self._now + ms
         while True:
             due = [(timer[0], handle) for handle, timer in self._timers.items() if timer[0] <= end]
             if not due:
                 break
-            self.now, handle = min(due)
+            at, handle = min(due)
+            # A timer that came due during a slow callback runs late, and a
+            # repeating one is next due an interval after it ran, as in GLib.
+            self._now = max(self._now, at)
             timer = self._timers[handle]
             if timer[1] is None:
                 del self._timers[handle]
             else:
-                timer[0] += timer[1]
+                timer[0] = self._now + timer[1]
             timer[2]()
-        self.now = end
+        self._now = max(self._now, end)
 
     def _add(self, ms, interval, callback):
         self._handles += 1
-        self._timers[self._handles] = [self.now + ms, interval, callback]
+        self._timers[self._handles] = [self._now + ms, interval, callback]
         return self._handles
 
 
 class SessionTestCase(unittest.TestCase):
     def setUp(self):
-        self.link = FakeLink()
         self.timers = FakeTimers()
+        self.link = FakeLink(self.timers)
         self.events = []
+        self.event_times = []
         self.session = DeskSession(self.link, self.timers, self.record)
 
     def record(self, event):
         json.dumps(event)
         self.events.append(event)
+        self.event_times.append(self.timers.now())
+
+    def time_of(self, event):
+        return self.event_times[self.events.index(event)]
 
     def start(self):
         self.session.start()
         self.link.notify(CONFIGURATION, BASE_REPLY)
         self.events.clear()
+        self.event_times.clear()
         self.link.writes.clear()
 
     def glide_events(self):
@@ -518,6 +539,18 @@ class GlideStallTest(SessionTestCase):
         self.timers.advance(2900)
 
         self.assertEqual(self.glide_events(), [self.STARTED])
+
+    def test_rest_is_timed_on_the_clock_however_long_the_desk_takes_to_answer(self):
+        self.start()
+        self.link.call_ms = 100
+        self.session.command("glide 720")
+        self.timers.advance(10000)
+
+        self.assertEqual(self.glide_events(), [self.STARTED, self.STALLED])
+        self.assertEqual(self.link.writes.count(WAKE), 3)
+        # Three rests of a second, each after a wake of two writes and ended
+        # by a tick of a read and a write, then the two stops.
+        self.assertEqual(self.time_of(self.STALLED) - self.time_of(self.STARTED), 3900)
 
     def test_a_height_that_cannot_be_read_counts_as_rest_away_from_the_target(self):
         self.link.frame = b""

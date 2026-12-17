@@ -44,6 +44,7 @@ and keeps time through timers:
     timers.cancel(handle)       called at most once per handle, never for a
                                 one-shot that has fired, and sometimes for a
                                 repeating timer from inside its own callback
+    timers.now()                milliseconds on a clock that never goes back
 
 Everything runs on the caller's thread. An exception raised by the link is
 not caught.
@@ -70,8 +71,10 @@ GLIDE_REPEAT_MS = 100
 # itself arrived exactly.
 ARRIVAL_TOLERANCE = 5
 
-# How long the Desk may rest short of the target before a recovery. The Desk
-# starts moving well within this, and stops by itself after as long.
+# How long the Desk may rest short of the target, from when it was last woken,
+# before a recovery. The Desk starts moving well within this, and stops by
+# itself after as long. Timed on the clock, not in ticks: a tick lasts as long
+# as its calls to the Desk, about 0.1 s each.
 STALL_MS = 1000
 
 # Each recovery pushes the Desk at whatever stopped it, so few.
@@ -107,7 +110,7 @@ class DeskSession:
         self._hold_lapse = None
         self._glide_target = None
         self._glide_repeat = None
-        self._glide_rest_ms = 0
+        self._glide_rest_since = 0
         self._glide_recoveries = 0
 
     def start(self):
@@ -251,13 +254,13 @@ class DeskSession:
         # No halt: the new Glide opens with its own stop.
         self._end_glide("cancelled", halt=False)
         self._glide_target = target
-        self._glide_rest_ms = 0
         self._glide_recoveries = 0
         self._frame_is_fresh = False
         self._emit(
             {"event": "glide", "state": "started", "target": self._height(self._glide_target)}
         )
         self._wake()
+        self._glide_rest_since = self._timers.now()
         self._write_glide_target()
         self._glide_repeat = self._timers.every(GLIDE_REPEAT_MS, self._on_glide_tick)
 
@@ -266,20 +269,19 @@ class DeskSession:
         frame = self._frame if self._frame_is_fresh else self._read_height()
         self._frame_is_fresh = False
         offset, speed = frame or (None, 0)
+        now = self._timers.now()
         if speed != 0:
-            self._glide_rest_ms = 0
+            self._glide_rest_since = now
         elif offset is not None and abs(offset - self._glide_target) <= ARRIVAL_TOLERANCE:
             self._end_glide("arrived")
             return
-        else:
-            self._glide_rest_ms += GLIDE_REPEAT_MS
-            if self._glide_rest_ms >= STALL_MS:
-                if self._glide_recoveries == STALL_RECOVERIES:
-                    self._end_glide("stalled")
-                    return
-                self._glide_recoveries += 1
-                self._glide_rest_ms = 0
-                self._wake()
+        elif now - self._glide_rest_since >= STALL_MS:
+            if self._glide_recoveries == STALL_RECOVERIES:
+                self._end_glide("stalled")
+                return
+            self._glide_recoveries += 1
+            self._wake()
+            self._glide_rest_since = self._timers.now()
         self._write_glide_target()
 
     def _wake(self):
