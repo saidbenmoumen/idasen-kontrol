@@ -50,5 +50,7 @@
   "form.delete": "Delete",
   "form.upHint": "Up: tap to nudge, hold to move (↑)",
   "form.downHint": "Down: tap to nudge, hold to move (↓)",
-  "form.stopHint": "Stop the desk"
+  "form.stopHint": "Stop the desk",
+  "notify.unknownSlot": "No slot named “%1”",
+  "notify.notConnected": "Desk not connected"
 }
