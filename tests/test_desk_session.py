@@ -411,6 +411,35 @@ class GlideTest(SessionTestCase):
                 self.assertEqual(self.glide_events()[-1]["state"], "started")
                 self.assertEqual(self.link.writes[-1], target("b603"))
 
+    def test_a_target_above_the_travel_is_clamped_to_its_top(self):
+        self.start()
+        self.session.command("glide 2000")
+
+        self.assertEqual(self.events, [{"event": "glide", "state": "started", "target": 1275.0}])
+        self.assertEqual(self.link.writes[-1], target("6419"))
+
+    def test_a_target_below_the_travel_is_clamped_to_the_base(self):
+        self.start()
+        self.session.command("glide 100")
+
+        self.assertEqual(self.events, [{"event": "glide", "state": "started", "target": 625.0}])
+        self.assertEqual(self.link.writes[-1], target("0000"))
+
+    def test_a_clamped_glide_arrives_at_the_end_of_the_travel(self):
+        self.start()
+        self.session.command("glide 2000")
+        self.link.report(6500, speed=0)
+        self.timers.advance(100)
+
+        self.assertEqual(self.glide_events()[-1], {"event": "glide", "state": "arrived", "target": 1275.0})
+
+    def test_a_height_with_tenths_of_a_millimetre(self):
+        self.start()
+        self.session.command("glide 698.7")
+
+        self.assertEqual(self.events, [{"event": "glide", "state": "started", "target": 698.7}])
+        self.assertEqual(self.link.writes[-1], target("e102"))
+
 
 if __name__ == "__main__":
     unittest.main()
