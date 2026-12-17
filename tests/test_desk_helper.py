@@ -46,7 +46,8 @@ class Bindings:
             write_module(root, "dbus.__init__", "raise ModuleNotFoundError(name='dbus')\n")
         if gi:
             write_module(root, "gi.__init__", "")
-            write_module(root, "gi.repository.__init__", "GLib = None\n")
+            write_module(root, "gi.repository.__init__", "")
+            write_module(root, "gi.repository.GLib", "")
         else:
             write_module(root, "gi.__init__", "raise ModuleNotFoundError(name='gi')\n")
         self.env = {"PYTHONPATH": root}
@@ -125,6 +126,28 @@ class MissingBindingTest(unittest.TestCase):
             events,
             [{"event": "error", "reason": "missing-binding", "packages": ["python-gobject"]}],
         )
+
+
+class BluetoothUnavailableTest(unittest.TestCase):
+    NO_SYSTEM_BUS = {"DBUS_SYSTEM_BUS_ADDRESS": "unix:path=/nonexistent/system_bus_socket"}
+
+    def run_without_a_system_bus(self, *arguments):
+        code, events, stderr = run_helper(*arguments, env=self.NO_SYSTEM_BUS)
+        if events and events[-1].get("reason") == "missing-binding":
+            self.skipTest("needs the D-Bus and GLib bindings")
+        return code, events, stderr
+
+    def test_discovery_reports_bluetooth_unavailable(self):
+        code, events, _ = self.run_without_a_system_bus("discover")
+
+        self.assertEqual(code, 1)
+        self.assertEqual(events, [{"event": "error", "reason": "bluetooth-unavailable"}])
+
+    def test_serve_mode_reports_bluetooth_unavailable(self):
+        code, events, _ = self.run_without_a_system_bus("serve", "DE:AC:1F:C5:EE:08")
+
+        self.assertEqual(code, 1)
+        self.assertEqual(events, [{"event": "error", "reason": "bluetooth-unavailable"}])
 
 
 if __name__ == "__main__":
