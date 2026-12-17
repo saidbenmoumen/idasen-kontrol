@@ -13,6 +13,12 @@ CONFIGURATION = desk_codec.CONFIGURATION_CHARACTERISTIC
 # Captured from the Desk: a base height of 625.0 mm.
 BASE_REPLY = bytes.fromhex("0103016a18")
 
+UP = (MOVE, bytes.fromhex("4700"))
+DOWN = (MOVE, bytes.fromhex("4600"))
+STOP = (MOVE, bytes.fromhex("ff00"))
+WAKE = (MOVE, bytes.fromhex("fe00"))
+GLIDE_STOP = (GLIDE, bytes.fromhex("0180"))
+
 
 def height_frame(offset, speed=0):
     return struct.pack("<Hh", offset, speed)
@@ -196,14 +202,27 @@ class NudgeTest(SessionTestCase):
         self.session.command("nudge up")
         self.timers.advance(5000)
 
-        self.assertEqual(self.link.writes, [(MOVE, bytes.fromhex("4700"))])
+        self.assertEqual(self.link.writes, [UP])
 
     def test_down(self):
         self.start()
         self.session.command("nudge down")
         self.timers.advance(5000)
 
-        self.assertEqual(self.link.writes, [(MOVE, bytes.fromhex("4600"))])
+        self.assertEqual(self.link.writes, [DOWN])
+
+
+class HoldTest(SessionTestCase):
+    def test_repeats_the_move_while_the_heartbeat_keeps_arriving(self):
+        self.start()
+        self.session.command("hold up")
+        self.assertEqual(self.link.writes, [UP])
+
+        for _ in range(5):
+            self.timers.advance(200)
+            self.session.command("hold up")
+
+        self.assertEqual(self.link.writes, [UP] * 6)
 
 
 if __name__ == "__main__":
