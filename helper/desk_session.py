@@ -24,7 +24,9 @@ Events:
     {"event": "glide", "state": "started", "target": 720.0}
         The target is the Height after clamping. Each started is followed by
         exactly one event with the same target and the state "arrived",
-        "cancelled" or "stalled".
+        "cancelled" or "stalled". A Glide is stalled when the Desk rests
+        short of the target through STALL_RECOVERIES recoveries, or gets no
+        closer to it for PROGRESS_MS.
     {"event": "error", "reason": "unknown-command", "command": "fly up"}
         The command changed nothing. The reason is "unknown-command" or
         "not-ready".
@@ -80,6 +82,17 @@ STALL_MS = 1000
 # Each recovery pushes the Desk at whatever stopped it, so few.
 STALL_RECOVERIES = 2
 
+# A Glide has to keep getting closer to its target: by PROGRESS_STEP, in
+# tenths of a millimetre, within any PROGRESS_MS, or it is stalled whatever
+# the Desk says of its speed. That ends a Glide the Desk keeps pushing at
+# something in its way without ever resting for long enough to be recovered.
+# It asks for a millimetre a second. The probed Desk was moving within half a
+# second of its first target and covered tens of millimetres a second, and a
+# Desk that only the second recovery gets going is closer, calls and all,
+# with more than a second to spare.
+PROGRESS_MS = 5000
+PROGRESS_STEP = 50
+
 # No desk stands higher. A number outside this is not a Height, and the
 # command that carries it is refused before it can end a movement.
 MAX_HEIGHT_MM = 3000
@@ -112,6 +125,8 @@ class DeskSession:
         self._glide_repeat = None
         self._glide_rest_since = 0
         self._glide_recoveries = 0
+        self._glide_closest = None
+        self._glide_closer_since = 0
 
     def start(self):
         self._link.subscribe(desk_codec.CONFIGURATION_CHARACTERISTIC, self._on_configuration)
@@ -260,7 +275,8 @@ class DeskSession:
             {"event": "glide", "state": "started", "target": self._height(self._glide_target)}
         )
         self._wake()
-        self._glide_rest_since = self._timers.now()
+        self._glide_rest_since = self._glide_closer_since = self._timers.now()
+        self._glide_closest = None
         self._write_glide_target()
         self._glide_repeat = self._timers.every(GLIDE_REPEAT_MS, self._on_glide_tick)
 
@@ -270,11 +286,19 @@ class DeskSession:
         self._frame_is_fresh = False
         offset, speed = frame or (None, 0)
         now = self._timers.now()
+        if offset is not None:
+            distance = abs(offset - self._glide_target)
+            if speed == 0 and distance <= ARRIVAL_TOLERANCE:
+                self._end_glide("arrived")
+                return
+            if self._glide_closest is None or distance <= self._glide_closest - PROGRESS_STEP:
+                self._glide_closest = distance
+                self._glide_closer_since = now
+        if now - self._glide_closer_since >= PROGRESS_MS:
+            self._end_glide("stalled")
+            return
         if speed != 0:
             self._glide_rest_since = now
-        elif offset is not None and abs(offset - self._glide_target) <= ARRIVAL_TOLERANCE:
-            self._end_glide("arrived")
-            return
         elif now - self._glide_rest_since >= STALL_MS:
             if self._glide_recoveries == STALL_RECOVERIES:
                 self._end_glide("stalled")

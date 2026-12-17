@@ -561,6 +561,72 @@ class GlideStallTest(SessionTestCase):
         self.assertEqual(self.glide_events(), [self.STARTED, self.STALLED])
 
 
+class GlideProgressTest(SessionTestCase):
+    # 1100.0 mm is offset 4750, upwards from the Desk's 737.
+    STARTED = {"event": "glide", "state": "started", "target": 1100.0}
+    STALLED = {"event": "glide", "state": "stalled", "target": 1100.0}
+    ARRIVED = {"event": "glide", "state": "arrived", "target": 1100.0}
+
+    def push_and_back_off(self, seconds):
+        """The Desk runs into something at offset 2000, backs off a
+        millimetre and rests, too briefly for a recovery, then tries again."""
+        for _ in range(seconds):
+            self.link.report(2000, speed=200)
+            self.timers.advance(300)
+            self.link.report(1990, speed=0)
+            self.timers.advance(700)
+
+    def test_a_desk_that_keeps_moving_but_gets_no_closer_is_stalled(self):
+        self.start()
+        self.session.command("glide 1100")
+        self.push_and_back_off(4)
+        self.assertEqual(self.glide_events(), [self.STARTED])
+
+        self.push_and_back_off(2)
+
+        self.assertEqual(self.glide_events(), [self.STARTED, self.STALLED])
+        self.assertEqual(self.link.writes.count(WAKE), 1)
+        self.assertEqual(self.link.writes[-2:], [STOP, GLIDE_STOP])
+
+        writes = len(self.link.writes)
+        self.push_and_back_off(5)
+        self.assertEqual(len(self.link.writes), writes)
+        self.assertEqual(len(self.glide_events()), 2)
+
+    def test_moving_away_from_the_target_is_not_getting_closer(self):
+        self.start()
+        self.session.command("glide 1100")
+        for step in range(60):
+            self.link.report(700 - step, speed=-50)
+            self.timers.advance(100)
+
+        self.assertEqual(self.glide_events(), [self.STARTED, self.STALLED])
+
+    def test_a_slow_glide_is_not_cut_short(self):
+        self.start()
+        self.session.command("glide 1100")
+        # Two millimetres a second: a real Glide is many times faster.
+        for offset in range(740, 2000, 2):
+            self.link.report(offset, speed=20)
+            self.timers.advance(100)
+        self.assertEqual(self.glide_events(), [self.STARTED])
+
+        self.link.report(4750, speed=0)
+        self.timers.advance(100)
+
+        self.assertEqual(self.glide_events(), [self.STARTED, self.ARRIVED])
+
+    def test_the_time_to_get_closer_starts_again_with_each_glide(self):
+        self.start()
+        self.session.command("glide 1100")
+        self.push_and_back_off(4)
+        self.session.command("glide 1100")
+        self.events.clear()
+        self.push_and_back_off(4)
+
+        self.assertEqual(self.glide_events(), [])
+
+
 class GlideCancelTest(SessionTestCase):
     STARTED = {"event": "glide", "state": "started", "target": 720.0}
     CANCELLED = {"event": "glide", "state": "cancelled", "target": 720.0}
