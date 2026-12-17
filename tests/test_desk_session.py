@@ -35,6 +35,7 @@ class FakeLink:
     def __init__(self, timers, offset=737):
         self.writes = []
         self.frame = height_frame(offset)
+        self.reads = 0
         # How long a write or a read blocks: about 100 for the real Desk.
         self.call_ms = 0
         self._timers = timers
@@ -48,6 +49,7 @@ class FakeLink:
         if uuid != HEIGHT:
             raise AssertionError(f"unexpected read of {uuid}")
         self._timers.pass_time(self.call_ms)
+        self.reads += 1
         return self.frame
 
     def subscribe(self, uuid, callback):
@@ -63,6 +65,10 @@ class FakeLink:
     def rest_at(self, offset):
         """Stand still without a notification, as the Desk does at rest."""
         self.frame = height_frame(offset)
+
+    def move_to(self, offset, speed):
+        """Keep moving without a notification."""
+        self.frame = height_frame(offset, speed)
 
 
 class FakeTimers:
@@ -135,6 +141,7 @@ class SessionTestCase(unittest.TestCase):
         self.events.clear()
         self.event_times.clear()
         self.link.writes.clear()
+        self.link.reads = 0
 
     def glide_events(self):
         return [event for event in self.events if event["event"] == "glide"]
@@ -222,6 +229,155 @@ class HeightTest(SessionTestCase):
         self.link.report(1000, speed=-100)
 
         self.assertEqual(self.events, [])
+
+
+class ComingToRestTest(SessionTestCase):
+    """The Desk does not always send a last frame saying that it stopped."""
+
+    def test_asks_the_desk_once_it_has_gone_quiet_after_a_nudge(self):
+        self.start()
+        self.session.command("nudge up")
+        self.link.report(800, speed=300)
+        self.link.report(812, speed=40)
+        self.link.rest_at(815)
+        self.timers.advance(499)
+        self.assertEqual(self.events[-1], {"event": "height", "height": 706.2, "moving": True})
+
+        self.timers.advance(1)
+
+        self.assertEqual(self.events[-1], {"event": "height", "height": 706.5, "moving": False})
+        self.assertEqual(self.link.writes, [UP])
+
+    def test_asks_after_a_hold_and_after_a_move_with_the_paddle(self):
+        for command in ("hold up", None):
+            with self.subTest(command=command):
+                self.setUp()
+                self.start()
+                if command:
+                    self.session.command(command)
+                    self.session.command("release")
+                self.link.report(812, speed=40)
+                self.link.rest_at(815)
+                self.timers.advance(500)
+
+                self.assertEqual(self.events[-1], {"event": "height", "height": 706.5, "moving": False})
+
+    def test_asks_after_a_glide_that_was_stopped(self):
+        self.start()
+        self.session.command("glide 720")
+        self.link.report(812, speed=300)
+        self.session.command("stop")
+        self.link.rest_at(815)
+        self.timers.advance(500)
+
+        self.assertEqual(self.events[-1], {"event": "height", "height": 706.5, "moving": False})
+
+    def test_does_not_ask_while_frames_keep_arriving(self):
+        self.start()
+        for offset in range(740, 900, 4):
+            self.link.report(offset, speed=40)
+            self.timers.advance(400)
+        self.link.report(900, speed=0)
+        self.timers.advance(60000)
+
+        self.assertEqual(self.link.reads, 0)
+
+    def test_asks_nothing_of_a_desk_at_rest(self):
+        self.start()
+        self.timers.advance(60000)
+        self.link.report(800, speed=0)
+        self.timers.advance(60000)
+
+        self.assertEqual(self.link.reads, 0)
+
+    def test_asks_once_when_the_answer_is_that_the_desk_rests(self):
+        self.start()
+        self.link.report(812, speed=40)
+        self.link.rest_at(815)
+        self.timers.advance(60000)
+
+        self.assertEqual(self.link.reads, 1)
+
+    def test_asks_again_while_the_answer_is_that_the_desk_moves(self):
+        self.start()
+        self.link.report(800, speed=300)
+        self.link.move_to(900, speed=300)
+        self.timers.advance(500)
+        self.assertEqual(self.events[-1], {"event": "height", "height": 715.0, "moving": True})
+
+        self.link.move_to(1000, speed=100)
+        self.timers.advance(500)
+        self.assertEqual(self.events[-1], {"event": "height", "height": 725.0, "moving": True})
+
+        self.link.rest_at(1010)
+        self.timers.advance(500)
+        self.assertEqual(self.events[-1], {"event": "height", "height": 726.0, "moving": False})
+
+    def test_gives_up_on_a_desk_that_never_answers_that_it_rests(self):
+        self.start()
+        self.link.report(812, speed=40)
+        self.timers.advance(60000)
+
+        self.assertEqual(self.link.reads, 4)
+        self.assertEqual(self.events, [{"event": "height", "height": 706.2, "moving": True}])
+
+    def test_gives_up_on_a_desk_that_answers_with_a_new_height_each_time(self):
+        self.start()
+        self.link.report(812, speed=40)
+        for offset in range(813, 833):
+            self.link.move_to(offset, speed=40)
+            self.timers.advance(500)
+
+        self.assertEqual(self.link.reads, 4)
+        self.assertEqual(self.events[-1], {"event": "height", "height": 706.6, "moving": True})
+
+    def test_gives_up_on_a_height_that_cannot_be_read(self):
+        self.start()
+        self.link.report(812, speed=40)
+        self.link.frame = b""
+        self.timers.advance(60000)
+
+        self.assertEqual(self.link.reads, 4)
+
+    def test_a_frame_gives_it_as_many_tries_again(self):
+        self.start()
+        self.link.report(812, speed=40)
+        self.timers.advance(60000)
+        self.link.report(820, speed=40)
+        self.link.rest_at(822)
+        self.timers.advance(500)
+
+        self.assertEqual(self.events[-1], {"event": "height", "height": 707.2, "moving": False})
+
+    def test_the_end_of_a_glide_gives_it_as_many_tries_again(self):
+        self.start()
+        self.link.report(812, speed=40)
+        self.timers.advance(60000)
+        self.session.command("glide 720")
+        self.timers.advance(200)
+        self.session.command("stop")
+        self.link.rest_at(815)
+        self.timers.advance(500)
+
+        self.assertEqual(self.events[-1], {"event": "height", "height": 706.5, "moving": False})
+
+    def test_leaves_the_asking_to_a_glide_while_one_runs(self):
+        self.start()
+        self.session.command("glide 720")
+        self.link.report(760, speed=300)
+        self.link.move_to(800, speed=300)
+        self.timers.advance(2000)
+
+        # One read for each of the glide's ticks but the first, which had a frame.
+        self.assertEqual(self.link.reads, 19)
+
+    def test_does_not_ask_after_the_end_of_input(self):
+        self.start()
+        self.link.report(812, speed=40)
+        self.session.close()
+        self.timers.advance(60000)
+
+        self.assertEqual(self.link.reads, 0)
 
 
 class NudgeTest(SessionTestCase):

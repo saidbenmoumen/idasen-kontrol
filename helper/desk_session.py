@@ -20,7 +20,8 @@ Events:
         Once, first. The base is 620.0 when the Desk does not report one.
         A glide command before this event is refused as "not-ready".
     {"event": "height", "height": 698.7, "moving": false}
-        After the desk event, then whenever the Desk reports its Height.
+        After the desk event, then whenever the Desk reports its Height,
+        and when it is asked because it went quiet while it moved.
     {"event": "glide", "state": "started", "target": 720.0}
         The target is the Height after clamping. Each started is followed by
         exactly one event with the same target and the state "arrived",
@@ -97,6 +98,17 @@ PROGRESS_STEP = 50
 # command that carries it is refused before it can end a movement.
 MAX_HEIGHT_MM = 3000
 
+# The frame that says the Desk came to rest can go missing, which would leave
+# it looking as if it moved for ever. So when the last frame says it moves and
+# none has followed for QUIET_MS, the Height is read instead, and again until
+# the answer is that the Desk rests, at most QUIET_READS times after a frame
+# or a Glide.
+# A moving Desk sends frames all the while and stops by itself within about a
+# second of the last thing it was told, so that is time enough. A Desk at
+# rest is never asked.
+QUIET_MS = 500
+QUIET_READS = 4
+
 _MOVES = {"up": desk_codec.MOVE_UP, "down": desk_codec.MOVE_DOWN}
 
 
@@ -118,6 +130,8 @@ class DeskSession:
         self._base_wait = None
         self._frame = None
         self._frame_is_fresh = False
+        self._quiet = None
+        self._quiet_reads = QUIET_READS
         self._hold = None
         self._hold_repeat = None
         self._hold_lapse = None
@@ -163,6 +177,7 @@ class DeskSession:
             self._base_wait = None
         self._stop()
         self._closed = True
+        self._cancel_quiet()
 
     def _refuse(self, reason, line):
         self._emit({"event": "error", "reason": reason, "command": line})
@@ -196,6 +211,9 @@ class DeskSession:
         frame = desk_codec.decode_height(bytes(data))
         if frame is not None:
             self._frame_is_fresh = True
+            # The quiet starts again with each frame.
+            self._cancel_quiet()
+            self._quiet_reads = QUIET_READS
             self._report_height(frame)
 
     def _read_height(self):
@@ -211,6 +229,26 @@ class DeskSession:
         self._frame = frame
         offset, speed = frame
         self._emit({"event": "height", "height": self._height(offset), "moving": speed != 0})
+        self._await_rest()
+
+    def _await_rest(self):
+        moving = self._frame is not None and self._frame[1] != 0
+        # A Glide's ticks do the asking while it runs.
+        if not moving or self._glide_target is not None or self._quiet_reads == 0:
+            self._cancel_quiet()
+        elif self._quiet is None:
+            self._quiet = self._timers.after(QUIET_MS, self._on_quiet)
+
+    def _on_quiet(self):
+        self._quiet = None
+        self._quiet_reads -= 1
+        self._read_height()
+        self._await_rest()
+
+    def _cancel_quiet(self):
+        if self._quiet is not None:
+            self._timers.cancel(self._quiet)
+            self._quiet = None
 
     def _height(self, offset):
         return desk_codec.offset_to_height(offset, self._base)
@@ -269,6 +307,7 @@ class DeskSession:
         # No halt: the new Glide opens with its own stop.
         self._end_glide("cancelled", halt=False)
         self._glide_target = target
+        self._await_rest()
         self._glide_recoveries = 0
         self._frame_is_fresh = False
         self._emit(
@@ -326,4 +365,6 @@ class DeskSession:
         if halt:
             self._halt()
         self._emit({"event": "glide", "state": state, "target": target})
+        self._quiet_reads = QUIET_READS
+        self._await_rest()
         return True
