@@ -224,6 +224,15 @@ class HoldTest(SessionTestCase):
 
         self.assertEqual(self.link.writes, [UP] * 6)
 
+    def test_stops_on_release(self):
+        self.start()
+        self.session.command("hold down")
+        self.timers.advance(200)
+        self.session.command("release")
+        self.timers.advance(5000)
+
+        self.assertEqual(self.link.writes, [DOWN, DOWN, STOP])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -26,11 +26,18 @@ class DeskSession:
         )
 
     def command(self, line):
-        verb, direction = line.split()
-        if verb == "nudge":
-            self._move(direction)
-        elif verb == "hold":
-            self._hold_on(direction)
+        words = line.split()
+        if words == ["release"]:
+            self._release()
+        elif words[0] == "nudge":
+            self._move(words[1])
+        elif words[0] == "hold":
+            self._hold_on(words[1])
+
+    def _release(self):
+        self._timers.cancel(self._hold_repeat)
+        self._hold = self._hold_repeat = None
+        self._link.write(desk_codec.MOVE_CHARACTERISTIC, desk_codec.MOVE_STOP)
 
     def _hold_on(self, direction):
         if self._hold == direction:
