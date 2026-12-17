@@ -99,6 +99,8 @@ The forms are opened with the pointer. In a form `Enter` saves, `Esc` cancels an
 
 Slots and the Disconnect choice are stored in `${XDG_STATE_HOME:-~/.local/state}/omarchy/saidbenmoumen.idasen-kontrol/state.json`, outside the plugin and the shell's configuration. They survive disabling, updating and removing the plugin. Delete the file after removing the plugin if you want them gone.
 
+A `state.json` that is not valid JSON, after an edit by hand for instance, reads as no Slots. Before the plugin first saves over it, it keeps what the file held beside it as `state.json.corrupt`, replacing any earlier one.
+
 ## Key bindings
 
 The plugin answers five shell commands:

@@ -44,6 +44,9 @@ var leader = null
 var state = freshState()
 
 var stateLoaded = false
+// What the state file held when it could not be read as one, until it has
+// been set aside.
+var unreadableState = ""
 var bluetoothOn = false
 var helperRunning = false
 var helperReady = false
@@ -104,6 +107,7 @@ function leave(member) {
     }
     state = fresh
     stateLoaded = bluetoothOn = false
+    unreadableState = ""
     helperFailures = connectAttempts = connectNotBefore = 0
     disconnectPhase = ""
     return
@@ -286,12 +290,17 @@ function helperExited(member) {
 }
 
 // The text of the state file, "" when there is none. Only the first read
-// counts: after it the store is the truth and the file its copy.
+// counts: after it the store is the truth and the file its copy. A file that
+// cannot be read as a state reads as an empty one, and the first save would
+// leave nothing of it, so its text is kept for persist() to set aside.
 function stateRead(member, text) {
   if (member !== leader || stateLoaded) return
   var stored = null
   try { stored = JSON.parse(text) } catch (e) { stored = null }
-  if (!stored || typeof stored !== "object") stored = {}
+  if (!stored || typeof stored !== "object" || Array.isArray(stored)) {
+    if (typeof text === "string" && text.trim() !== "") unreadableState = text
+    stored = {}
+  }
   state.slots = SlotModel.slotsFromStored(stored.slots)
   state.stayDisconnected = stored.stayDisconnected === true
   stateLoaded = true
@@ -301,6 +310,10 @@ function stateRead(member, text) {
 
 function persist() {
   if (!stateLoaded || !leader) return
+  if (unreadableState !== "") {
+    leader.backUpState(unreadableState)
+    unreadableState = ""
+  }
   leader.writeState(JSON.stringify({
     version: 1,
     stayDisconnected: state.stayDisconnected,

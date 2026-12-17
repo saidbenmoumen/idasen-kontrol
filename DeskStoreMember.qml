@@ -134,6 +134,9 @@ Item {
 
   function writeState(text) { stateFile.setText(text) }
 
+  // Keeps what an unreadable state file held, for its owner to mend.
+  function backUpState(text) { stateBackup.setText(text) }
+
   function connectDesk() {
     if (desk) desk.connect()
   }
@@ -187,6 +190,16 @@ Item {
     printErrors: false
     onLoaded: DeskStore.stateRead(member, text())
     onLoadFailed: DeskStore.stateRead(member, "")
+    onSaveFailed: console.warn("idasen-kontrol: could not write " + path)
+  }
+
+  // Only ever written.
+  FileView {
+    id: stateBackup
+    path: member.leading ? member.stateDirectory + "/state.json.corrupt" : ""
+    preload: false
+    atomicWrites: true
+    printErrors: false
     onSaveFailed: console.warn("idasen-kontrol: could not write " + path)
   }
 }
