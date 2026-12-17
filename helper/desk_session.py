@@ -18,6 +18,7 @@ class DeskSession:
         self._emit = emit
         self._base = None
         self._base_wait = None
+        self._closed = False
         self._hold = None
         self._hold_repeat = None
         self._hold_lapse = None
@@ -37,7 +38,18 @@ class DeskSession:
             desk_codec.encode_configuration_query(desk_codec.BASE_HEIGHT_QUERY),
         )
 
+    def close(self):
+        if self._closed:
+            return
+        self._closed = True
+        if self._base_wait is not None:
+            self._timers.cancel(self._base_wait)
+            self._base_wait = None
+        self._stop()
+
     def command(self, line):
+        if self._closed:
+            return
         words = line.split()
         if words == ["release"]:
             self._release()
@@ -162,7 +174,7 @@ class DeskSession:
         self._link.write(desk_codec.MOVE_CHARACTERISTIC, _MOVES[direction])
 
     def _on_configuration(self, reply):
-        if self._base is not None:
+        if self._base is not None or self._closed:
             return
         self._timers.cancel(self._base_wait)
         self._base_wait = None
@@ -193,7 +205,7 @@ class DeskSession:
 
     def _take_frame(self, frame, repeats):
         decoded = desk_codec.decode_height(bytes(frame))
-        if decoded is None or self._base is None:
+        if decoded is None or self._base is None or self._closed:
             return
         if decoded == self._frame and not repeats:
             return

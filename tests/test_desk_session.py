@@ -598,5 +598,57 @@ class NudgeDuringHoldTest(SessionTestCase):
         self.assertEqual(self.link.writes, [UP, DOWN])
 
 
+class EndOfInputTest(SessionTestCase):
+    def test_stops_a_hold(self):
+        self.start()
+        self.session.command("hold up")
+        self.session.close()
+        self.timers.advance(5000)
+
+        self.assertEqual(self.link.writes, [UP, STOP, GLIDE_STOP])
+
+    def test_cancels_a_glide(self):
+        self.start()
+        self.session.command("glide 720")
+        self.link.writes.clear()
+        self.session.close()
+        self.timers.advance(5000)
+
+        self.assertEqual(
+            self.glide_events(),
+            [
+                {"event": "glide", "state": "started", "target": 720.0},
+                {"event": "glide", "state": "cancelled", "target": 720.0},
+            ],
+        )
+        self.assertEqual(self.link.writes, [STOP, GLIDE_STOP])
+
+    def test_stops_the_desk_even_when_the_session_moved_nothing(self):
+        self.start()
+        self.session.close()
+
+        self.assertEqual(self.link.writes, [STOP, GLIDE_STOP])
+
+    def test_gives_up_waiting_for_the_base_height(self):
+        self.session.start()
+        self.session.close()
+        self.timers.advance(5000)
+        self.link.notify(CONFIGURATION, BASE_REPLY)
+
+        self.assertEqual(self.events, [])
+
+    def test_nothing_happens_afterwards(self):
+        self.start()
+        self.session.close()
+        self.link.writes.clear()
+        self.session.command("hold up")
+        self.session.command("glide 720")
+        self.link.report(760, speed=300)
+        self.timers.advance(5000)
+
+        self.assertEqual(self.link.writes, [])
+        self.assertEqual(self.events, [])
+
+
 if __name__ == "__main__":
     unittest.main()
