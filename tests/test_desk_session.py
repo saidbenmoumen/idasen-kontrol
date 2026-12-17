@@ -457,6 +457,67 @@ class GlideStallTest(SessionTestCase):
         self.assertEqual(self.link.writes, [WAKE, STOP, target("b603")])
         self.assertEqual(self.glide_events(), [self.STARTED])
 
+    def test_reports_stalled_after_two_recoveries(self):
+        self.start()
+        self.session.command("glide 720")
+        self.timers.advance(2900)
+        self.assertEqual(self.glide_events(), [self.STARTED])
+
+        self.timers.advance(100)
+
+        self.assertEqual(self.glide_events(), [self.STARTED, self.STALLED])
+        self.assertEqual(self.link.writes.count(WAKE), 3)
+        self.assertEqual(self.link.writes[-3:], [target("b603"), STOP, GLIDE_STOP])
+
+        writes = len(self.link.writes)
+        self.timers.advance(5000)
+        self.assertEqual(len(self.link.writes), writes)
+        self.assertEqual(len(self.glide_events()), 2)
+
+    def test_a_desk_that_is_slow_to_start_is_not_recovered(self):
+        self.start()
+        self.session.command("glide 720")
+        self.timers.advance(900)
+        self.link.report(745, speed=200)
+        self.timers.advance(100)
+        self.link.rest_at(745)
+        self.timers.advance(900)
+
+        self.assertEqual(self.link.writes.count(WAKE), 1)
+
+    def test_recoveries_are_counted_over_the_whole_glide(self):
+        self.start()
+        self.session.command("glide 720")
+        for offset in (745, 753):
+            self.timers.advance(1000)
+            self.link.report(offset, speed=200)
+            self.timers.advance(100)
+            self.link.report(offset, speed=0)
+        self.timers.advance(900)
+        self.assertEqual(self.glide_events(), [self.STARTED])
+
+        self.timers.advance(100)
+
+        self.assertEqual(self.glide_events(), [self.STARTED, self.STALLED])
+
+    def test_the_next_glide_gets_its_recoveries_back(self):
+        self.start()
+        self.session.command("glide 720")
+        self.timers.advance(3000)
+        self.events.clear()
+        self.session.command("glide 720")
+        self.timers.advance(2900)
+
+        self.assertEqual(self.glide_events(), [self.STARTED])
+
+    def test_a_height_that_cannot_be_read_counts_as_rest_away_from_the_target(self):
+        self.link.frame = b""
+        self.start()
+        self.session.command("glide 720")
+        self.timers.advance(3000)
+
+        self.assertEqual(self.glide_events(), [self.STARTED, self.STALLED])
+
 
 class GlideCancelTest(SessionTestCase):
     STARTED = {"event": "glide", "state": "started", "target": 720.0}
