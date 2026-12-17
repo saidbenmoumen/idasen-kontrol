@@ -1,6 +1,6 @@
 # 04 — Desk session
 
-Status: ready-for-agent
+Status: resolved
 Type: task
 Blocked by: 02
 Spec: `../spec.md` (Modules → Desk session; Helper contract; Desk protocol; Testing Decisions → Desk session)
@@ -28,3 +28,9 @@ Define the command and event vocabulary in this ticket and document it in a shor
 - `tests/test_desk_session.py` drives the session through commands and events against a fake link with a controllable clock, and covers every behaviour listed under "Desk session" in the spec's Testing Decisions. Tests assert on events and on bytes written, not on internal state.
 - The tests pass under both `/usr/bin/python3` and plain `python3`.
 - `tests/run` exits 0.
+
+## Comments
+
+### 2026-12-17 — resolved
+
+Merged into `omarchy-plugin` in `b5d2c47`. Done. Code review later changed stall detection to elapsed time, added a no-progress bound to a Glide, and added a Height re-read when the Desk goes quiet while moving (`4a2a2fe`).

@@ -1,6 +1,6 @@
 # 07 — Panel: connecting, reading and moving
 
-Status: ready-for-agent
+Status: resolved
 Type: task
 Blocked by: 06
 Spec: `../spec.md` (Panel behaviour; stories 8–9, 12–15, 17–26)
@@ -31,3 +31,9 @@ The panel body for everything except **Slots**, built from Omarchy's kit on the 
 - `omarchy agent look plugin .` still reports no QML problems.
 - No new test seam (see the spec's Testing Decisions); this ticket is checked by rendering.
 - `tests/run` exits 0.
+
+## Comments
+
+### 2026-12-17 — resolved
+
+Merged into `omarchy-plugin` in `259d7ee`. Done. Real key events, focus loss in the real panel and "Open Bluetooth" are on the by-hand checklist in the README.

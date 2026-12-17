@@ -1,6 +1,6 @@
 # 01 — Replace the Electron app with a plugin skeleton
 
-Status: ready-for-agent
+Status: resolved
 Type: task
 Spec: `../spec.md` (Shape, Out of Scope)
 
@@ -26,3 +26,9 @@ Delete the Electron app outright and leave a plugin skeleton that validates and 
 - `omarchy plugin validate .` passes.
 - `omarchy agent look plugin` renders the bar icon and the empty panel.
 - `git ls-files` shows no Electron-era file.
+
+## Comments
+
+### 2026-12-17 — resolved
+
+Merged into `omarchy-plugin` in `607a374`. Done. `omarchy agent look plugin` renders only the bar icon, so the empty panel was not rendered in this ticket.

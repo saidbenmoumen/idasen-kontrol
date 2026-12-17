@@ -1,6 +1,6 @@
 # 06 — Desk store and connection
 
-Status: ready-for-agent
+Status: resolved
 Type: task
 Blocked by: 03, 05
 Spec: `../spec.md` (Modules → Desk store; Connection; Slots storage; Bar stories 1–7; Pairing and connecting stories 10–16; Further Notes → Storage risk, Sticky disconnect risk)
@@ -34,3 +34,9 @@ The shared state behind every monitor's copy of the widget, plus the bar icon th
 - Bar icon renders with `omarchy agent look plugin --set …` for: not **Paired**, disconnected (dimmed), connected; the images have been looked at and the run reports no QML problems.
 - In an offscreen Quickshell with a fake helper: events reach the store, a command reaches the fake's standard input, a saved **Slot** lands in the scratch state file and is read back on the next start, and a malformed state file is tolerated.
 - `tests/run` exits 0.
+
+## Comments
+
+### 2026-12-17 — resolved
+
+Merged into `omarchy-plugin` in `bb41583`. Done. Verified against a fake helper and a scratch state directory, never the real helper or real Bluetooth.

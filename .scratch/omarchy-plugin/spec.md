@@ -247,3 +247,9 @@ Prior art is the installed Model Usage plugin: Python tests against fake backend
 - **Sticky disconnect risk: cleared.** BlueZ did not reconnect the trusted **Desk** in 150 s after a disconnect, and nothing in Omarchy does either. The flag alone keeps the **Desk** disconnected. Connecting at shell start and after a drop is entirely the plugin's job and needs a retry. If the **Desk** is connected from elsewhere while the flag is set, the plugin shows it connected and leaves the flag set.
 - **Plugin checks.** `omarchy agent look plugin` renders only the bar icon, never the panel. Panel states are rendered offscreen from view components instead (`tests/look`).
 - **Hotkeys** only work while the widget is on the bar, because a plugin that is off the bar is not loaded.
+
+### 2026-12-17 — implemented on `omarchy-plugin`
+
+- All ten tickets under `issues/` are resolved and merged into the `omarchy-plugin` branch; code review fixes are merged in `4a2a2fe`.
+- Not yet done: the by-hand checklist against the real **Desk** and the running shell (in `README.md`), merging to `main`, and choosing a licence.
+- Agents never sent a movement command to the real **Desk**; **Nudge**, **Hold** and **Glide** are unverified on hardware with this code.

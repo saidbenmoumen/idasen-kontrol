@@ -1,6 +1,6 @@
 # 09 — Shell commands for hotkeys
 
-Status: ready-for-agent
+Status: resolved
 Type: task
 Blocked by: 08
 Spec: `../spec.md` (Shell commands; stories 52–56)
@@ -26,3 +26,9 @@ Spec: `../spec.md` (Shell commands; stories 52–56)
 - Name matching goes through the **Slot** model's lookup, which is already tested (extend `tests/test_slots.js` if surrounding spaces or case are not yet covered). No new test seam.
 - The handler declares the five methods with the names exactly as in the spec, and `omarchy agent look plugin .` reports no QML problems.
 - `tests/run` exits 0.
+
+## Comments
+
+### 2026-12-17 — resolved
+
+Merged into `omarchy-plugin` in `9c30934`. Done. Verified in an isolated shell instance with stand-ins; the live `omarchy-shell` calls are on the by-hand checklist in the README.

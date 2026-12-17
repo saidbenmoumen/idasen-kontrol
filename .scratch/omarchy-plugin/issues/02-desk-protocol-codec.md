@@ -1,6 +1,6 @@
 # 02 — Desk protocol codec
 
-Status: ready-for-agent
+Status: resolved
 Type: task
 Blocked by: 01
 Spec: `../spec.md` (Modules → Desk protocol codec; Desk protocol; Height; Testing Decisions → Desk protocol codec)
@@ -19,3 +19,9 @@ A pure Python module in `helper/` with no I/O and no third-party imports.
 
 - `tests/test_desk_codec.py` covers: round-trips for targets and **Height** frames; negative speed; the captured base-height reply `01 03 01 6A 18` → 625.0 mm; short and malformed frames; clamping at both ends; an offset of 0 (lowest **Height**).
 - `tests/run` exits 0.
+
+## Comments
+
+### 2026-12-17 — resolved
+
+Merged into `omarchy-plugin` in `49274f9`. Done, with one deviation: no generic configuration-reply decoder, because the Desk's reply does not carry the query id. Only the base-height reply is decoded; the session pairs it with its own query.

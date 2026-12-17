@@ -1,6 +1,6 @@
 # 10 — Publishing: README, missing dependency, final checks
 
-Status: ready-for-agent
+Status: resolved
 Type: task
 Blocked by: 09
 Spec: `../spec.md` (stories 57–61; Testing Decisions → Plugin checks, By hand; Further Notes)
@@ -24,3 +24,9 @@ Spec: `../spec.md` (stories 57–61; Testing Decisions → Plugin checks, By han
 - `tests/run` exits 0 and `omarchy plugin validate .` passes.
 - The README's commands have each been checked against what the plugin really answers.
 - A short report lists each rendered state and what, if anything, was fixed.
+
+## Comments
+
+### 2026-12-17 — resolved
+
+Merged into `omarchy-plugin` in `47a61fe`. Done. Installing with `omarchy plugin add` needs this branch on the default branch first. No licence chosen.

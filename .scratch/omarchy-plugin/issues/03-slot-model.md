@@ -1,6 +1,6 @@
 # 03 — Slot model
 
-Status: ready-for-agent
+Status: resolved
 Type: task
 Blocked by: 01
 Spec: `../spec.md` (Modules → Slot model; Slots; Testing Decisions → Slot model)
@@ -22,3 +22,9 @@ A pure `.pragma library` JavaScript file at the repo root. No QML or shell impor
 
 - `tests/test_slots.js` loads the library by stripping the pragma and evaluating it in a fresh `node:vm` context, and covers every bullet above, including the tolerance boundary at exactly 5 mm and just beyond.
 - `tests/run` exits 0.
+
+## Comments
+
+### 2026-12-17 — resolved
+
+Merged into `omarchy-plugin` in `078bc45`. Done.

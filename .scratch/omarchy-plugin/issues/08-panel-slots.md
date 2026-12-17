@@ -1,6 +1,6 @@
 # 08 — Panel: Slots
 
-Status: ready-for-agent
+Status: resolved
 Type: task
 Blocked by: 07
 Spec: `../spec.md` (Slots; Panel behaviour; stories 27–51)
@@ -26,3 +26,9 @@ Spec: `../spec.md` (Slots; Panel behaviour; stories 27–51)
 - `tests/look` (from ticket 07) renders, and the images have been looked at, for: no **Slots**, a few **Slots** with one current, many **Slots** (scrolling), a **Slot** name shaped like markup, add form (empty name, valid name, **Desk** moving), edit form, edit form with a name clash.
 - `omarchy agent look plugin .` still reports no QML problems.
 - `tests/run` exits 0.
+
+## Comments
+
+### 2026-12-17 — resolved
+
+Merged into `omarchy-plugin` in `6a8d7c5`. Done. Added one store action, `editSlot`, so a rename and a Height change apply together or not at all. The add and edit forms have no key to open them.

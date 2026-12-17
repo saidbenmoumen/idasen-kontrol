@@ -1,6 +1,6 @@
 # 05 — BlueZ link and the helper executable
 
-Status: ready-for-agent
+Status: resolved
 Type: task
 Blocked by: 04
 Spec: `../spec.md` (Modules → BlueZ link; Helper contract; Further Notes → Python dependency)
@@ -26,3 +26,9 @@ Spec: `../spec.md` (Modules → BlueZ link; Helper contract; Further Notes → P
 - Serve mode against the real **Desk** prints the identity event with base 625.0 mm and a **Height** event, then exits cleanly when standard input closes.
 - The missing-binding path is covered by a test that needs no **Desk** (for example by running with the bindings made unimportable).
 - `tests/run` exits 0, still without needing a **Desk** or the bindings.
+
+## Comments
+
+### 2026-12-17 — resolved
+
+Merged into `omarchy-plugin` in `0486e8d`. Done. Checked read-only against the real Desk (discovery, identity, base 625.0 mm, Height, clean exit). A disconnect while serving and the link-failure path were exercised only against a fake BlueZ on a private bus.
