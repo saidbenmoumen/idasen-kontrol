@@ -1,6 +1,7 @@
 import json
 import os
 import subprocess
+import tempfile
 import unittest
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -22,6 +23,38 @@ def run_helper(*arguments, env=None):
     return done.returncode, [json.loads(line) for line in done.stdout.splitlines()], done.stderr
 
 
+def write_module(root, name, source):
+    path = os.path.join(root, *name.split("."))
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path + ".py", "w") as module:
+        module.write(source)
+
+
+class Bindings:
+    """A directory that decides, ahead of the installed packages, whether
+    each binding can be imported. One that can is an empty stand-in: enough
+    for a helper that stops before it uses it."""
+
+    def __init__(self, dbus=True, gi=True):
+        self._directory = tempfile.TemporaryDirectory()
+        root = self._directory.name
+        if dbus:
+            write_module(root, "dbus.__init__", "")
+            write_module(root, "dbus.mainloop.__init__", "")
+            write_module(root, "dbus.mainloop.glib", "")
+        else:
+            write_module(root, "dbus.__init__", "raise ModuleNotFoundError(name='dbus')\n")
+        if gi:
+            write_module(root, "gi.__init__", "")
+            write_module(root, "gi.repository.__init__", "GLib = None\n")
+        else:
+            write_module(root, "gi.__init__", "raise ModuleNotFoundError(name='gi')\n")
+        self.env = {"PYTHONPATH": root}
+
+    def cleanup(self):
+        self._directory.cleanup()
+
+
 class UsageTest(unittest.TestCase):
     def test_no_mode_is_a_usage_error(self):
         code, events, stderr = run_helper()
@@ -29,6 +62,22 @@ class UsageTest(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertEqual(events, [{"event": "error", "reason": "usage"}])
         self.assertIn("usage:", stderr)
+
+
+class MissingBindingTest(unittest.TestCase):
+    def bindings(self, **present):
+        bindings = Bindings(**present)
+        self.addCleanup(bindings.cleanup)
+        return bindings.env
+
+    def test_discovery_names_the_package_of_a_missing_dbus_binding(self):
+        code, events, _ = run_helper("discover", env=self.bindings(dbus=False))
+
+        self.assertEqual(code, 3)
+        self.assertEqual(
+            events,
+            [{"event": "error", "reason": "missing-binding", "packages": ["python-dbus"]}],
+        )
 
 
 if __name__ == "__main__":

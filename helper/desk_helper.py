@@ -7,6 +7,7 @@
 Standard output carries one JSON object per line and nothing else.
 """
 
+import importlib
 import json
 import sys
 
@@ -16,6 +17,10 @@ usage: desk_helper.py discover
 """
 
 EXIT_USAGE = 2
+EXIT_MISSING_BINDING = 3
+
+# What the BlueZ link imports, and the Arch package each comes from.
+BINDINGS = (("dbus.mainloop.glib", "python-dbus"), ("gi.repository", "python-gobject"))
 
 
 def emit(event):
@@ -23,10 +28,24 @@ def emit(event):
     sys.stdout.flush()
 
 
+def missing_packages():
+    missing = []
+    for module, package in BINDINGS:
+        try:
+            importlib.import_module(module)
+        except ImportError as error:
+            print(f"cannot import {module}: {error}", file=sys.stderr)
+            missing.append(package)
+    return missing
+
+
 def main(arguments):
-    sys.stderr.write(USAGE)
-    emit({"event": "error", "reason": "usage"})
-    return EXIT_USAGE
+    if arguments != ["discover"]:
+        sys.stderr.write(USAGE)
+        emit({"event": "error", "reason": "usage"})
+        return EXIT_USAGE
+    emit({"event": "error", "reason": "missing-binding", "packages": missing_packages()})
+    return EXIT_MISSING_BINDING
 
 
 if __name__ == "__main__":
