@@ -59,7 +59,7 @@ The bar icon is dimmed while the Desk is not connected. Its tooltip shows the De
 In the panel:
 
 - **Up** and **down**: a tap is a Nudge, one small step (about 8 mm on the Desk this was built with). Keeping the control pressed for longer than a quarter of a second is a Hold: the Desk moves until you let go.
-- **Stop** stops the Desk.
+- **Stop** stops the Desk. It is greyed out while the Desk is at rest.
 - **Disconnect** stops the Desk and releases it, for the phone app for instance.
 - A Slot row starts a Glide: the Desk moves on its own to that Height.
 

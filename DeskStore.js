@@ -6,8 +6,10 @@
 // first member to join leads: it alone runs the helper, owns the state file
 // and talks to Bluetooth, and the next takes over when it goes.
 //
-// A member is a DeskStoreMember. The actions at the end are what the panel
-// and the shell commands call; they answer "" when they acted and the reason
+// A member is a DeskStoreMember, and the only file that may use what holds
+// state here: the shell gives a plugin's entry file a store of its own, which
+// no member is in. The actions at the end are what the panel and the shell
+// commands ask a member for; they answer "" when they acted and the reason
 // when they did not.
 
 // BlueZ never reconnects the Desk by itself, so the store retries: this long

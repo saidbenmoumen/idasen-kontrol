@@ -2,6 +2,8 @@ import QtQuick
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
+// Only for what holds no state, its text functions and constants: this file's
+// copy of the store is not the one the Desk is in. See DeskStoreMember.
 import "DeskStore.js" as DeskStore
 import "SlotModel.js" as SlotModel
 
@@ -91,8 +93,8 @@ Panel {
     function open(): void { if (!root.askShell("summon")) root.open() }
     function close(): void { if (!root.askShell("hide")) root.close() }
     function toggle(): void { if (!root.askShell("toggle")) root.toggle() }
-    function slot(name: string): string { return root.notifyRefusal(DeskStore.glideToSlot(name), name) }
-    function stop(): string { return root.notifyRefusal(DeskStore.stop(), "") }
+    function slot(name: string): string { return root.notifyRefusal(store.glideToSlot(name), name) }
+    function stop(): string { return root.notifyRefusal(store.stop(), "") }
   }
 
   BarIconButton {
@@ -138,18 +140,18 @@ Panel {
       onCloseRequested: root.close()
       onTabRequested: function(direction) { root.switchPanel(direction) }
       onPairRequested: root.openBluetooth()
-      onConnectRequested: DeskStore.connect()
-      onDisconnectRequested: DeskStore.disconnect()
-      onNudgeRequested: function(direction) { DeskStore.nudge(direction) }
-      onHoldRequested: function(direction) { DeskStore.hold(direction) }
-      onReleaseRequested: DeskStore.release()
-      onStopRequested: DeskStore.stop()
-      onGlideRequested: function(slotName) { DeskStore.glideToSlot(slotName) }
-      onAddSlotRequested: function(name) { deskView.formAnswered(DeskStore.addSlot(name)) }
+      onConnectRequested: store.connect()
+      onDisconnectRequested: store.disconnect()
+      onNudgeRequested: function(direction) { store.nudge(direction) }
+      onHoldRequested: function(direction) { store.hold(direction) }
+      onReleaseRequested: store.release()
+      onStopRequested: store.stop()
+      onGlideRequested: function(slotName) { store.glideToSlot(slotName) }
+      onAddSlotRequested: function(name) { deskView.formAnswered(store.addSlot(name)) }
       onEditSlotRequested: function(slotName, newName, useCurrentHeight) {
-        deskView.formAnswered(DeskStore.editSlot(slotName, newName, useCurrentHeight))
+        deskView.formAnswered(store.editSlot(slotName, newName, useCurrentHeight))
       }
-      onDeleteSlotRequested: function(slotName) { deskView.formAnswered(DeskStore.deleteSlot(slotName)) }
+      onDeleteSlotRequested: function(slotName) { deskView.formAnswered(store.deleteSlot(slotName)) }
     }
   }
 }

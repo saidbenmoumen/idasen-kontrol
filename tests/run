@@ -15,5 +15,17 @@ for node_test in tests/test_*.js; do
   node "$node_test"
 done
 
+# The shell gives a plugin's entry file its own copy of DeskStore.js, apart
+# from the one the Desk is in, so only DeskStoreMember.qml may use the store's
+# state and actions. Everything else is held to what is the same in any copy.
+stateful_use=$(grep -noE 'DeskStore\.[A-Za-z_]+' -- *.qml \
+  | grep -v '^DeskStoreMember\.qml:' \
+  | grep -vE ':DeskStore\.(js|fillText|cleanText|HOLD_REPEAT_MS)$' || true)
+if [[ -n $stateful_use ]]; then
+  echo "tests/run: the Desk store is used outside DeskStoreMember.qml:" >&2
+  echo "$stateful_use" >&2
+  exit 1
+fi
+
 omarchy plugin validate "$repo_root"
 echo "tests/run: passed"

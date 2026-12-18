@@ -99,6 +99,21 @@ Item {
 
   function reportDesk() { DeskStore.deskChanged(member, deskFacts) }
 
+  // The store's actions, for the panel and the shell commands. They are asked
+  // for here and not from DeskStore.js: the shell loads a plugin's entry file
+  // and the files it uses under different addresses, so the entry file's
+  // import of DeskStore.js is another, empty store.
+  function connect() { return DeskStore.connect() }
+  function disconnect() { return DeskStore.disconnect() }
+  function hold(direction) { return DeskStore.hold(direction) }
+  function release() { return DeskStore.release() }
+  function nudge(direction) { return DeskStore.nudge(direction) }
+  function stop() { return DeskStore.stop() }
+  function glideToSlot(name) { return DeskStore.glideToSlot(name) }
+  function addSlot(name) { return DeskStore.addSlot(name) }
+  function editSlot(name, newName, useCurrentHeight) { return DeskStore.editSlot(name, newName, useCurrentHeight) }
+  function deleteSlot(name) { return DeskStore.deleteSlot(name) }
+
   function syncFromStore(state) {
     deskAddress = state.deskAddress
     deskPaired = state.deskPaired

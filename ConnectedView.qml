@@ -67,8 +67,8 @@ Column {
     text: view.strings.t("panel.stop")
     tooltipText: view.strings.t(view.formMode ? "form.stopHint" : "panel.stopHint")
     bordered: true
-    active: view.deskMoving
-    enabled: view.canMove
+    // There is nothing to stop while the Desk is at rest.
+    enabled: view.canMove && view.deskMoving
     opacity: enabled ? 1 : 0.45
     foreground: view.foreground
     accent: view.accent
