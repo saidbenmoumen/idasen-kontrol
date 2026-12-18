@@ -38,8 +38,14 @@ Run it from a terminal: it asks you to confirm, because a plugin runs inside the
 
 ```bash
 omarchy bar move saidbenmoumen.idasen-kontrol --section right   # move the icon
-omarchy plugin update saidbenmoumen.idasen-kontrol
 omarchy plugin remove saidbenmoumen.idasen-kontrol
+```
+
+To update, restart the shell afterwards: until then it keeps running the code it first read.
+
+```bash
+omarchy plugin update saidbenmoumen.idasen-kontrol
+omarchy restart shell
 ```
 
 ## Pair the Desk
@@ -151,7 +157,7 @@ omarchy-shell shell rescanPlugins
 omarchy plugin enable saidbenmoumen.idasen-kontrol --section right
 ```
 
-The shell reloads a plugin when a file in its folder is saved, but it does not watch through a symlink. After an edit:
+The shell does not watch through a symlink, and a reload keeps running the QML it first read. After an edit:
 
 ```bash
 omarchy restart shell
