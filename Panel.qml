@@ -23,12 +23,17 @@ Panel {
   property alias deskPaired: store.deskPaired
   property alias deskConnected: store.deskConnected
   property alias deskConnecting: store.deskConnecting
+  property alias stayDisconnected: store.stayDisconnected
   property alias deskName: store.deskName
   property alias heightMm: store.heightMm
   property alias deskMoving: store.deskMoving
   property alias glideState: store.glideState
   property alias glideTargetMm: store.glideTargetMm
   property alias slots: store.slots
+  property alias autoMove: store.autoMove
+  property alias autoOn: store.autoOn
+  property alias autoSlot: store.autoSlot
+  property alias autoNextAt: store.autoNextAt
   property alias helperError: store.helperError
   property alias missingPackages: store.missingPackages
 
@@ -125,6 +130,7 @@ Panel {
       deskPaired: root.deskPaired
       deskConnected: root.deskConnected
       deskConnecting: root.deskConnecting
+      stayDisconnected: root.stayDisconnected
       deskName: root.deskName
       heightMm: root.heightMm
       deskMoving: root.deskMoving
@@ -132,6 +138,10 @@ Panel {
       glideTargetMm: root.glideTargetMm
       holdRepeatMs: DeskStore.HOLD_REPEAT_MS
       slots: root.slots
+      autoMove: root.autoMove
+      autoOn: root.autoOn
+      autoSlot: root.autoSlot
+      autoNextAt: root.autoNextAt
       helperError: root.helperError
       missingPackages: root.missingPackages
       foreground: root.bar ? root.bar.foreground : Commons.Color.foreground
@@ -152,6 +162,10 @@ Panel {
         deskView.formAnswered(store.editSlot(slotName, newName, useCurrentHeight))
       }
       onDeleteSlotRequested: function(slotName) { deskView.formAnswered(store.deleteSlot(slotName)) }
+      onAutoStartRequested: store.startAuto()
+      onAutoStopRequested: store.stopAuto()
+      onAutoEnabledRequested: function(slotName, enabled) { store.setAutoEnabled(slotName, enabled) }
+      onAutoMinutesRequested: function(slotName, minutes) { store.setAutoMinutes(slotName, minutes) }
     }
   }
 }

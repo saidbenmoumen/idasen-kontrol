@@ -1,5 +1,6 @@
 .pragma library
 .import "SlotModel.js" as SlotModel
+.import "AutoMove.js" as AutoMove
 
 // One store for every copy of the widget, of which there is one per monitor,
 // so the copies never disagree and the Desk is only ever driven once. The
@@ -28,6 +29,14 @@ var DISCONNECT_MS = 5000
 // How often a Hold has to be repeated; the helper stops the Desk after 500 ms
 // without one.
 var HOLD_REPEAT_MS = 200
+
+var MINUTE_MS = 60000
+// The longest the leader waits before looking at the clock while Auto move
+// is on: a timer does not count the time the computer sleeps.
+var AUTO_CHECK_MS = 60000
+// How soon Auto move tries again when the Glide it was due to start could not
+// be sent.
+var AUTO_RETRY_MS = 10000
 
 var FINAL_ERRORS = ["usage", "missing-binding", "bluetooth-unavailable", "not-paired", "link-failed", "internal"]
 var GLIDE_STATES = ["started", "arrived", "cancelled", "stalled"]
@@ -61,6 +70,8 @@ var connectNotBefore = 0
 // "" or, while disconnect() is under way, "stopping" then "leaving".
 var disconnectPhase = ""
 var disconnectDeadline = 0
+// When the Desk was sent to, or found at, the Slot Auto move is at.
+var autoSince = 0
 
 function freshState() {
   return {
@@ -76,7 +87,14 @@ function freshState() {
     slots: [],
     stayDisconnected: false,
     helperError: "",
-    missingPackages: []
+    missingPackages: [],
+    // Auto move's settings, see AutoMove.js; then, while it is on, the Slot
+    // it is at and when it goes on to the next, in milliseconds since the
+    // epoch.
+    autoMove: [],
+    autoOn: false,
+    autoSlot: "",
+    autoNextAt: 0
   }
 }
 
@@ -111,7 +129,7 @@ function leave(member) {
     state = fresh
     stateLoaded = bluetoothOn = false
     unreadableState = ""
-    helperFailures = connectAttempts = connectNotBefore = 0
+    helperFailures = connectAttempts = connectNotBefore = autoSince = 0
     disconnectPhase = ""
     return
   }
@@ -124,6 +142,7 @@ function lead(member) {
   member.leading = true
   if (!helperBlocked) member.discover()
   evaluate()
+  wakeForAuto()
 }
 
 function broadcast() {
@@ -236,6 +255,8 @@ function deskChanged(member, facts) {
   state.deskName = cleanText(facts.name)
   // What ended the helper on one connection says nothing of the next.
   if (wasConnected !== state.deskConnected && !helperBlocked) state.helperError = ""
+  // Auto move is not taken up again by a Desk that comes back.
+  if (wasConnected && !state.deskConnected) endAuto()
   // The wait before the next attempt runs from the end of a failed one.
   if (wasConnecting && !state.deskConnecting && !state.deskConnected)
     connectNotBefore = Date.now() + retryDelay(CONNECT_RETRY_MS, connectAttempts - 1)
@@ -314,6 +335,7 @@ function stateRead(member, text) {
     stored = {}
   }
   state.slots = SlotModel.slotsFromStored(stored.slots)
+  state.autoMove = AutoMove.settingsFromStored(stored.autoMove, state.slots)
   state.stayDisconnected = stored.stayDisconnected === true
   stateLoaded = true
   evaluate()
@@ -329,7 +351,8 @@ function persist() {
   leader.writeState(JSON.stringify({
     version: 1,
     stayDisconnected: state.stayDisconnected,
-    slots: SlotModel.slotsToStored(state.slots)
+    slots: SlotModel.slotsToStored(state.slots),
+    autoMove: AutoMove.settingsToStored(state.autoMove)
   }, null, 2) + "\n")
 }
 
@@ -340,10 +363,75 @@ function setStayDisconnected(stay) {
   broadcast()
 }
 
-function setSlots(slots) {
+// The Slots and Auto move's settings change together, as the settings follow
+// the Slot they are for.
+function setSlots(slots, autoMove) {
   state.slots = slots
+  state.autoMove = autoMove
+  refreshAuto()
   persist()
   broadcast()
+}
+
+// Auto move.
+
+function autoSteps() {
+  return AutoMove.steps(state.autoMove, state.slots)
+}
+
+function wakeForAuto() {
+  if (!leader) return
+  if (state.autoOn) leader.wakeAutoAfter(Math.max(1, Math.min(AUTO_CHECK_MS, state.autoNextAt - Date.now())))
+  else leader.cancelAutoWake()
+}
+
+function endAuto() {
+  state.autoOn = false
+  state.autoSlot = ""
+  state.autoNextAt = 0
+  autoSince = 0
+  if (leader) leader.cancelAutoWake()
+}
+
+// From now, the Desk stays at the step's Slot for its Stay.
+function beginStay(step) {
+  var now = Date.now()
+  state.autoOn = true
+  state.autoSlot = step.name
+  state.autoNextAt = now + step.minutes * MINUTE_MS
+  autoSince = now
+  wakeForAuto()
+}
+
+// After the Slots or the settings changed: Auto move ends when there is no
+// longer anything to go between, and the time left at the Slot it is at
+// follows a change to that Slot's Stay.
+function refreshAuto() {
+  if (!state.autoOn) return
+  var steps = autoSteps()
+  if (steps.length < AutoMove.MIN_STEPS) {
+    endAuto()
+    return
+  }
+  var step = AutoMove.findStep(steps, state.autoSlot)
+  if (step && autoSince > 0) state.autoNextAt = autoSince + step.minutes * MINUTE_MS
+  wakeForAuto()
+}
+
+// The leader's Auto move timer. Its waits are capped, so it is often early.
+function autoWoke(member) {
+  if (member !== leader || !state.autoOn) return
+  var now = Date.now()
+  if (now >= state.autoNextAt) {
+    var next = AutoMove.nextStep(autoSteps(), state.slots, state.autoSlot)
+    if (next && send("glide " + next.heightMm.toFixed(1)) === "") {
+      beginStay(next)
+    } else {
+      state.autoNextAt = now + AUTO_RETRY_MS
+    }
+    broadcast()
+  }
+  wakeForAuto()
 }
 
 function send(command) {
@@ -381,6 +469,7 @@ function disconnect() {
   // Saved first, so that a crash on the way cannot bring the Desk back at
   // the next start.
   setStayDisconnected(true)
+  endAuto()
   if (leader && disconnectPhase === "" && (state.deskConnected || state.deskConnecting)) {
     // The helper stops the Desk on its way out. Disconnecting first would
     // cut the stop off.
@@ -413,12 +502,19 @@ function stop() {
 
 // The name is matched ignoring case and surrounding spaces. Before the state
 // file has been read no Slot is known yet, which is not to say that there is
-// none of that name.
+// none of that name. While Auto move is on, a Glide to one of its Slots
+// starts that Slot's Stay.
 function glideToSlot(name) {
   if (!stateLoaded) return "not-connected"
   var slot = SlotModel.findSlot(state.slots, name)
   if (!slot) return "unknown-slot"
-  return send("glide " + slot.heightMm.toFixed(1))
+  var problem = send("glide " + slot.heightMm.toFixed(1))
+  var step = problem === "" && state.autoOn ? AutoMove.findStep(autoSteps(), slot.name) : null
+  if (step) {
+    beginStay(step)
+    broadcast()
+  }
+  return problem
 }
 
 // Save the live Height as a new Slot. Also answers "empty", "too-long" or
@@ -426,7 +522,7 @@ function glideToSlot(name) {
 function addSlot(name) {
   if (!stateLoaded) return "not-loaded"
   var problem = SlotModel.validateName(state.slots, name) || restingProblem()
-  if (problem === "") setSlots(SlotModel.addSlot(state.slots, name, state.heightMm))
+  if (problem === "") setSlots(SlotModel.addSlot(state.slots, name, state.heightMm), state.autoMove)
   return problem
 }
 
@@ -440,13 +536,60 @@ function editSlot(name, newName, useCurrentHeight) {
   if (problem !== "") return problem
   var slots = SlotModel.renameSlot(state.slots, name, newName)
   if (useCurrentHeight) slots = SlotModel.setSlotHeight(slots, newName, state.heightMm)
-  setSlots(slots)
+  if (state.autoOn && SlotModel.sameName(state.autoSlot, name)) state.autoSlot = SlotModel.cleanName(newName)
+  setSlots(slots, AutoMove.renameSlot(state.autoMove, name, newName))
   return ""
 }
 
 function deleteSlot(name) {
   if (!stateLoaded) return "not-loaded"
   if (!SlotModel.findSlot(state.slots, name)) return "unknown-slot"
-  setSlots(SlotModel.deleteSlot(state.slots, name))
+  setSlots(SlotModel.deleteSlot(state.slots, name), AutoMove.deleteSlot(state.autoMove, name))
+  return ""
+}
+
+// Choose a Slot for Auto move, or leave it out. Answers "unknown-slot" for a
+// Slot there is not.
+function setAutoEnabled(name, enabled) {
+  if (!stateLoaded) return "not-loaded"
+  if (!SlotModel.findSlot(state.slots, name)) return "unknown-slot"
+  setSlots(state.slots, AutoMove.setEnabled(state.autoMove, state.slots, name, enabled === true))
+  return ""
+}
+
+// Set a Slot's Stay, in whole minutes. Also answers "unknown-minutes" for a
+// Stay outside AutoMove's limits.
+function setAutoMinutes(name, minutes) {
+  if (!stateLoaded) return "not-loaded"
+  if (!SlotModel.findSlot(state.slots, name)) return "unknown-slot"
+  if (!AutoMove.isMinutes(minutes)) return "unknown-minutes"
+  setSlots(state.slots, AutoMove.setMinutes(state.autoMove, state.slots, name, minutes))
+  return ""
+}
+
+// Start Auto move: it stays at the chosen Slot the Desk is at, or else
+// glides to the nearest one first. Answers "few-slots" or "few-steps" while
+// it is not set up, see AutoMove.problem(), and "not-connected" while the
+// Desk cannot be moved.
+function startAuto() {
+  if (!stateLoaded) return "not-loaded"
+  var problem = AutoMove.problem(state.autoMove, state.slots)
+  if (problem !== "") return problem
+  if (!helperReady || state.heightMm <= 0 || disconnectPhase !== "") return "not-connected"
+  var first = AutoMove.firstStep(autoSteps(), state.heightMm)
+  if (!first.there) {
+    problem = send("glide " + first.step.heightMm.toFixed(1))
+    if (problem !== "") return problem
+  }
+  beginStay(first.step)
+  broadcast()
+  return ""
+}
+
+// Turn Auto move off. A Glide it started carries on.
+function stopAuto() {
+  if (!state.autoOn) return ""
+  endAuto()
+  broadcast()
   return ""
 }

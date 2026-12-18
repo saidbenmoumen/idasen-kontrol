@@ -5,16 +5,16 @@ import qs.Commons as Commons
 import qs.Ui
 import "SlotModel.js" as SlotModel
 
-// The Slots, lowest first, under a heading that carries the control to add
-// one. The list scrolls once it is longer than a handful of rows.
+// The Slots in the settings, lowest first, under a heading that carries the
+// control to add one. Pressing a Slot asks for its edit form. The list
+// scrolls once it is longer than a handful of rows.
 Column {
   id: list
 
   required property QtObject strings
   // [{ name, heightMm }], in the order to show them.
   property var slots: []
-  // Millimetres; 0 while the Height is not known, when no Slot can be
-  // glided to either.
+  // Millimetres; 0 while the Height is not known.
   property real heightMm: 0
   property color foreground: Commons.Color.foreground
   property color accent: Commons.Color.accent
@@ -26,7 +26,6 @@ Column {
     return slot ? slot.name : ""
   }
 
-  signal glideRequested(string slotName)
   signal addRequested()
   signal editRequested(string slotName)
 
@@ -103,19 +102,15 @@ Column {
 
         SlotRow {
           required property var modelData
-          required property int index
 
           width: rows.width
           strings: list.strings
           name: modelData.name
           heightMm: modelData.heightMm
-          keyText: index < 9 ? String(index + 1) : ""
-          pressable: list.heightMm > 0
           current: modelData.name === list.currentName
           foreground: list.foreground
           accent: list.accent
           fontFamily: list.fontFamily
-          onGlideRequested: list.glideRequested(modelData.name)
           onEditRequested: list.editRequested(modelData.name)
         }
       }

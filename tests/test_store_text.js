@@ -9,7 +9,7 @@ const vm = require("node:vm");
 // shows it. All of those show plain text, so markup is left as it is.
 const source = fs.readFileSync(path.resolve(__dirname, "..", "DeskStore.js"), "utf8")
   .replace(/^\.pragma library\s*/m, "")
-  .replace(/^\.import .*$/m, "");
+  .replace(/^\.import .*$/gm, "");
 const DeskStore = vm.createContext({});
 vm.runInContext(source, DeskStore, { filename: "DeskStore.js" });
 

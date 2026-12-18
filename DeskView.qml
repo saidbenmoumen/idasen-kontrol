@@ -3,20 +3,30 @@ import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
 import "SlotModel.js" as SlotModel
+import "AutoMove.js" as AutoMove
+// Only for fillText, which holds no state: see DeskStoreMember.
+import "DeskStore.js" as DeskStore
 
 // The panel's body: the Desk and its state on top, and under it the view for
 // that state. It is given the Desk's state as plain properties and asks for
 // things with signals, so it can be drawn without a panel, a store or a Desk.
+//
+// The hero shows the Height where a panel has its icon, and carries the
+// switch that connects and disconnects the Desk, and the control that opens
+// the settings. While connected the panel has two pages: the first moves the
+// Desk, with the Slots to glide to, and the settings, where the Slots are
+// added and edited and Auto move is set up. The settings have a header of
+// their own in place of the hero, with the way back.
 //
 // It also takes the keys, and is the one place where a press of an up or
 // down control, key or button, becomes a Nudge or a Hold: see MoveGesture.
 // A focus scope, so that it still counts as focused while a field inside it
 // has the keyboard.
 //
-// A Slot is added and edited in a form that takes the place of the Slots.
+// A Slot is added and edited in a form that takes the place of the settings.
 // What the form asks for is answered with formAnswered(). The form is thrown
 // away, with what was typed, when the panel closes and when the Desk is no
-// longer connected.
+// longer connected; the settings are left for the first page then too.
 FocusScope {
   id: view
 
@@ -25,6 +35,8 @@ FocusScope {
   property bool deskPaired: false
   property bool deskConnected: false
   property bool deskConnecting: false
+  // The switch is off: Disconnect was chosen, and holds until Connect.
+  property bool stayDisconnected: false
   // Untrusted: the Desk's to choose.
   property string deskName: ""
   // Millimetres. heightMm is 0 until the Height has been read, and the Desk
@@ -36,6 +48,12 @@ FocusScope {
   property int holdRepeatMs: 200
   // [{ name, heightMm }], lowest first. The names are untrusted.
   property var slots: []
+  // Auto move's settings, [{ name, enabled, minutes }]; then, while it is on,
+  // the Slot it is at and when it goes on, in milliseconds since the epoch.
+  property var autoMove: []
+  property bool autoOn: false
+  property string autoSlot: ""
+  property real autoNextAt: 0
   // "" or the reason of the error that last ended the helper, and for
   // "missing-binding" the packages to install.
   property string helperError: ""
@@ -45,17 +63,25 @@ FocusScope {
   property color urgent: Commons.Color.urgent
   property string fontFamily: Style.font.family
 
+  // "home" or "settings": the page under the hero while the Desk is
+  // connected.
+  property string page: "home"
   // "" or the form that is open, "add" or "edit"; then the name of the Slot
   // being edited, and what the name field starts with.
   property string form: ""
   property string formSlot: ""
   property string formName: ""
 
+  // The clock the time left to Auto move's next Slot is told by. It is only
+  // kept going while that is on show.
+  property real now: Date.now()
+
   // Without a binding the helper cannot run, and nothing here can work until
   // the package is installed: the Desk is shown as out of reach whatever
   // Bluetooth says of it.
   readonly property bool blocked: helperError === "missing-binding"
   readonly property bool connected: deskConnected && !blocked
+  readonly property bool onSettings: connected && page === "settings"
 
   // While a form is open the arrow keys still move the Desk; the letters,
   // the digits and Space are the name field's.
@@ -63,6 +89,14 @@ FocusScope {
 
   readonly property bool canMove: connected && heightMm > 0
   readonly property bool gliding: connected && glideState === "started"
+  readonly property string autoProblem: AutoMove.problem(autoMove, slots)
+  readonly property var autoNext: autoOn ? AutoMove.nextStep(AutoMove.steps(autoMove, slots), slots, autoSlot) : null
+  readonly property string autoText: {
+    if (!autoNext || autoNextAt <= 0) return ""
+    var minutes = Math.max(1, Math.ceil((autoNextAt - now) / 60000))
+    var left = strings.tn("auto.minutes", minutes).arg(Commons.I18n.formatNumber(minutes))
+    return DeskStore.fillText(strings.t("panel.autoNext"), [autoNext.name, left])
+  }
   readonly property string stateText: {
     if (blocked) return strings.tn("panel.missingBinding", missingPackages.length)
     if (gliding) return strings.t("panel.gliding").arg(Commons.I18n.formatNumber(SlotModel.centimetres(glideTargetMm)))
@@ -90,6 +124,25 @@ FocusScope {
   // Rename a Slot, and move it to the live Height when asked to.
   signal editSlotRequested(string slotName, string newName, bool useCurrentHeight)
   signal deleteSlotRequested(string slotName)
+  signal autoStartRequested()
+  signal autoStopRequested()
+  signal autoEnabledRequested(string slotName, bool enabled)
+  signal autoMinutesRequested(string slotName, int minutes)
+
+  function openSettings() {
+    if (connected) page = "settings"
+  }
+
+  function closeSettings() {
+    closeForm()
+    page = "home"
+  }
+
+  // Out of the form, or else out of the settings.
+  function goBack() {
+    if (formMode) closeForm()
+    else closeSettings()
+  }
 
   function openAddForm() {
     formSlot = formName = ""
@@ -129,6 +182,18 @@ FocusScope {
     glideRequested(slotName)
   }
 
+  // Off when it is on. Until it is set up, the settings it needs instead.
+  function toggleAuto() {
+    if (autoOn) {
+      autoStopRequested()
+    } else if (autoProblem !== "") {
+      openSettings()
+    } else if (canMove) {
+      gesture.cancel()
+      autoStartRequested()
+    }
+  }
+
   function moveKeyDirection(key) {
     if (key === Qt.Key_Up || (!formMode && key === Qt.Key_K)) return "up"
     if (key === Qt.Key_Down || (!formMode && key === Qt.Key_J)) return "down"
@@ -149,12 +214,16 @@ FocusScope {
   // whatever takes the keyboard or the panel away.
   onActiveFocusChanged: if (!activeFocus) gesture.cancel()
   onPanelOpenChanged: {
-    if (panelOpen) return
+    if (panelOpen) {
+      now = Date.now()
+      return
+    }
     gesture.cancel()
-    closeForm()
+    closeSettings()
   }
-  onConnectedChanged: if (!connected) closeForm()
+  onConnectedChanged: if (!connected) closeSettings()
   onFormModeChanged: gesture.cancel()
+  onAutoNextAtChanged: now = Date.now()
 
   Keys.priority: Keys.BeforeItem
   Keys.onPressed: function(event) {
@@ -165,7 +234,7 @@ FocusScope {
       if (!event.isAutoRepeat) gesture.press(direction, event.key)
       event.accepted = true
     } else if (event.key === Qt.Key_Escape) {
-      if (formMode) closeForm()
+      if (formMode || onSettings) goBack()
       else closeRequested()
       event.accepted = true
     } else if (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) {
@@ -200,16 +269,70 @@ FocusScope {
     onRelease: view.releaseRequested()
   }
 
-  Component {
-    id: disconnectButton
+  // Ticks the time left to Auto move's next Slot.
+  Timer {
+    interval: 1000
+    repeat: true
+    running: view.panelOpen && view.autoOn
+    onTriggered: view.now = Date.now()
+  }
 
-    Button {
-      text: view.strings.t("panel.disconnect")
-      bordered: true
+  Component {
+    id: deskIcon
+
+    Text {
+      textFormat: Text.PlainText
+      text: "󱈹"
+      color: view.foreground
+      font.family: view.fontFamily
+      font.pixelSize: Style.font.display
+    }
+  }
+
+  Component {
+    id: heightIcon
+
+    HeightReadout {
+      strings: view.strings
+      heightMm: view.heightMm
       foreground: view.foreground
-      accent: view.accent
       fontFamily: view.fontFamily
-      onClicked: view.disconnectRequested()
+    }
+  }
+
+  Component {
+    id: heroControls
+
+    Row {
+      spacing: Style.space(4)
+
+      ToggleSwitch {
+        id: connectSwitch
+        anchors.verticalCenter: parent.verticalCenter
+        checked: !view.stayDisconnected
+        foreground: view.foreground
+        accent: view.accent
+        onToggled: {
+          if (checked) view.disconnectRequested()
+          else view.connectRequested()
+        }
+
+        PanelToolTip {
+          visible: connectSwitch.containsMouse
+          text: view.strings.t(connectSwitch.checked ? "panel.disconnectHint" : "panel.connectHint")
+          fontFamily: view.fontFamily
+        }
+      }
+
+      PanelActionButton {
+        anchors.verticalCenter: parent.verticalCenter
+        visible: view.connected
+        iconText: "󰒓"
+        tooltipText: view.strings.t("panel.settingsHint")
+        foreground: view.foreground
+        fontFamily: view.fontFamily
+        onClicked: view.openSettings()
+      }
     }
   }
 
@@ -220,24 +343,26 @@ FocusScope {
 
     PanelHero {
       width: parent.width
+      visible: !view.onSettings
       title: view.deskName !== "" ? view.deskName : view.strings.t("desk.name")
       meta: view.stateText
       foreground: view.foreground
       fontFamily: view.fontFamily
       iconOpacity: view.connected ? 1.0 : 0.5
-      iconComponent: Component {
-        Text {
-          textFormat: Text.PlainText
-          text: "󱈹"
-          color: view.foreground
-          font.family: view.fontFamily
-          font.pixelSize: Style.font.display
-        }
-      }
-      trailingControl: view.connected ? disconnectButton : null
+      iconComponent: view.connected ? heightIcon : deskIcon
+      // Nothing to switch before the Desk is Paired, nor without the helper.
+      trailingControl: view.blocked || !view.deskPaired ? null : heroControls
     }
 
-    PanelSeparator { foreground: view.foreground }
+    SettingsHeader {
+      width: parent.width
+      visible: view.onSettings
+      strings: view.strings
+      backHint: view.strings.t(view.formMode ? "form.cancelHint" : "settings.backHint")
+      foreground: view.foreground
+      fontFamily: view.fontFamily
+      onBackRequested: view.goBack()
+    }
 
     MissingBindingView {
       width: parent.width
@@ -263,21 +388,24 @@ FocusScope {
       width: parent.width
       visible: !view.blocked && !view.deskConnected && view.deskPaired
       strings: view.strings
-      deskConnecting: view.deskConnecting
+      stayDisconnected: view.stayDisconnected
       foreground: view.foreground
       accent: view.accent
       fontFamily: view.fontFamily
-      onConnectRequested: view.connectRequested()
     }
 
+    // On the first page, and over a form, so the Desk can be moved to the
+    // Height a Slot is to have.
     ConnectedView {
       width: parent.width
-      visible: view.connected
+      visible: view.connected && (!view.onSettings || view.formMode)
       strings: view.strings
       heightMm: view.heightMm
       deskMoving: view.deskMoving || view.gliding
       heldDirection: gesture.direction
       formMode: view.formMode
+      autoOn: view.autoOn
+      autoProblem: view.autoProblem
       foreground: view.foreground
       accent: view.accent
       fontFamily: view.fontFamily
@@ -285,25 +413,42 @@ FocusScope {
       onMoveReleased: gesture.lift("pointer")
       onMoveCanceled: gesture.cancel()
       onStopRequested: view.stop()
+      onAutoRequested: view.toggleAuto()
     }
 
     PanelSeparator {
-      visible: view.connected
+      visible: view.connected && (!view.onSettings || view.formMode)
       foreground: view.foreground
     }
 
-    SlotList {
+    SlotGrid {
       width: parent.width
-      visible: view.connected && !view.formMode
+      visible: view.connected && !view.onSettings && !view.formMode
       strings: view.strings
       slots: view.slots
+      autoText: view.autoText
       heightMm: view.heightMm
       foreground: view.foreground
       accent: view.accent
       fontFamily: view.fontFamily
       onGlideRequested: function(slotName) { view.glide(slotName) }
-      onAddRequested: view.openAddForm()
-      onEditRequested: function(slotName) { view.openEditForm(slotName) }
+    }
+
+    SettingsView {
+      width: parent.width
+      visible: view.onSettings && !view.formMode
+      strings: view.strings
+      slots: view.slots
+      heightMm: view.heightMm
+      autoMove: view.autoMove
+      foreground: view.foreground
+      accent: view.accent
+      urgent: view.urgent
+      fontFamily: view.fontFamily
+      onAddSlotRequested: view.openAddForm()
+      onEditSlotRequested: function(slotName) { view.openEditForm(slotName) }
+      onAutoEnabledRequested: function(slotName, enabled) { view.autoEnabledRequested(slotName, enabled) }
+      onAutoMinutesRequested: function(slotName, minutes) { view.autoMinutesRequested(slotName, minutes) }
     }
 
     // Built anew each time, so nothing of one form is left for the next.

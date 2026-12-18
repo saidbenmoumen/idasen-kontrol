@@ -44,6 +44,13 @@ ShellRoot {
     }
   }
 
+  // A time in a state is written "now+<milliseconds>", as the image is made
+  // at a time the state cannot know.
+  function fromNow(value) {
+    var match = typeof value === "string" ? /^now\+(\d+)$/.exec(value) : null
+    return match ? Date.now() + Number(match[1]) : value
+  }
+
   function fail(reason) {
     console.log("LOOK_FAILED " + states[index].name + ": " + reason)
     next()
@@ -63,7 +70,7 @@ ShellRoot {
     var component = Qt.createComponent(plugin + "/" + (look.view || "DeskView.qml"))
     if (component.status !== Component.Ready) return fail(component.errorString())
     var props = { strings: strings }
-    for (var key in look.props || {}) props[key] = look.props[key]
+    for (var key in look.props || {}) props[key] = fromNow(look.props[key])
     view = component.createObject(holder, props)
     if (!view) return fail(component.errorString())
     for (var name in props)

@@ -52,7 +52,8 @@ Column {
   readonly property string noteText: {
     if (savesLiveHeight && nameProblem === "" && heightMm <= 0) return strings.t("form.waitingForHeight")
     if (savesLiveHeight && nameProblem === "" && deskMoving) return strings.t("form.waitingForRest")
-    if (!editing) return strings.t("form.addNote")
+    // The panel shows no other Height while a form is open.
+    if (!editing) return heightMm > 0 ? strings.t("form.addNoteAt").arg(centimetres(heightMm)) : strings.t("form.addNote")
     if (useCurrentHeight && heightMm > 0) return strings.t("form.heightChanges").arg(centimetres(heightMm))
     return strings.t("form.heightKept").arg(centimetres(slot ? slot.heightMm : 0))
   }

@@ -10,6 +10,10 @@ function cleanName(name) {
   return String(name === undefined || name === null ? "" : name).trim()
 }
 
+function sameName(name, other) {
+  return cleanName(name).toLowerCase() === cleanName(other).toLowerCase()
+}
+
 function indexOfName(slots, name) {
   var key = cleanName(name).toLowerCase()
   for (var i = 0; i < slots.length; i++)

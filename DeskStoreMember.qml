@@ -20,6 +20,8 @@ Item {
   property bool deskPaired: false
   property bool deskConnected: false
   property bool deskConnecting: false
+  // Set by Disconnect, and kept until Connect.
+  property bool stayDisconnected: false
   property string deskName: ""
   property real heightMm: 0
   property bool deskMoving: false
@@ -33,6 +35,13 @@ Item {
   // "missing-binding", which stays, with the packages to install.
   property string helperError: ""
   property var missingPackages: []
+  // Auto move's settings, [{ name, enabled, minutes }]; then, while it is
+  // on, the Slot it is at and when it goes on, in milliseconds since the
+  // epoch.
+  property var autoMove: []
+  property bool autoOn: false
+  property string autoSlot: ""
+  property real autoNextAt: 0
 
   // The helper runs under the system interpreter: a version manager may put
   // a python3 without the D-Bus bindings first on the PATH.
@@ -74,6 +83,7 @@ Item {
       return
     }
     wake.stop()
+    autoWake.stop()
     discoverSoon.stop()
     discovery.running = false
     serve.running = false
@@ -113,12 +123,17 @@ Item {
   function addSlot(name) { return DeskStore.addSlot(name) }
   function editSlot(name, newName, useCurrentHeight) { return DeskStore.editSlot(name, newName, useCurrentHeight) }
   function deleteSlot(name) { return DeskStore.deleteSlot(name) }
+  function setAutoEnabled(name, enabled) { return DeskStore.setAutoEnabled(name, enabled) }
+  function setAutoMinutes(name, minutes) { return DeskStore.setAutoMinutes(name, minutes) }
+  function startAuto() { return DeskStore.startAuto() }
+  function stopAuto() { return DeskStore.stopAuto() }
 
   function syncFromStore(state) {
     deskAddress = state.deskAddress
     deskPaired = state.deskPaired
     deskConnected = state.deskConnected
     deskConnecting = state.deskConnecting
+    stayDisconnected = state.stayDisconnected
     deskName = state.deskName
     heightMm = state.heightMm
     deskMoving = state.deskMoving
@@ -129,6 +144,10 @@ Item {
     if (slots !== state.slots) slots = state.slots
     helperError = state.helperError
     if (missingPackages !== state.missingPackages) missingPackages = state.missingPackages
+    if (autoMove !== state.autoMove) autoMove = state.autoMove
+    autoOn = state.autoOn
+    autoSlot = state.autoSlot
+    autoNextAt = state.autoNextAt
   }
 
   // What the store asks of its leader.
@@ -167,9 +186,21 @@ Item {
 
   function cancelWake() { wake.stop() }
 
+  function wakeAutoAfter(ms) {
+    autoWake.interval = ms
+    autoWake.restart()
+  }
+
+  function cancelAutoWake() { autoWake.stop() }
+
   Timer {
     id: wake
     onTriggered: DeskStore.woke(member)
+  }
+
+  Timer {
+    id: autoWake
+    onTriggered: DeskStore.autoWoke(member)
   }
 
   // Devices come and go in bursts, at start above all.

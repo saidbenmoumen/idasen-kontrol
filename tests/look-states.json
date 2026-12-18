@@ -5,6 +5,9 @@
   "disconnected": {
     "props": { "deskPaired": true, "deskName": "Desk 0936" }
   },
+  "switched-off": {
+    "props": { "deskPaired": true, "deskName": "Desk 0936", "stayDisconnected": true }
+  },
   "connecting": {
     "props": { "deskPaired": true, "deskConnecting": true, "deskName": "Desk 0936" }
   },
@@ -152,6 +155,208 @@
       ]
     }
   },
+  "auto-on": {
+    "props": {
+      "deskPaired": true,
+      "deskConnected": true,
+      "deskName": "Desk 0936",
+      "heightMm": 725,
+      "slots": [
+        { "name": "Sitting", "heightMm": 725 },
+        { "name": "Perching", "heightMm": 950 },
+        { "name": "Standing", "heightMm": 1123.4 }
+      ],
+      "autoMove": [
+        { "name": "Sitting", "enabled": true, "minutes": 30 },
+        { "name": "Standing", "enabled": true, "minutes": 20 }
+      ],
+      "autoOn": true,
+      "autoSlot": "Sitting",
+      "autoNextAt": "now+750000"
+    }
+  },
+  "auto-gliding": {
+    "props": {
+      "deskPaired": true,
+      "deskConnected": true,
+      "deskName": "Desk 0936",
+      "heightMm": 951.2,
+      "deskMoving": true,
+      "glideState": "started",
+      "glideTargetMm": 1123.4,
+      "slots": [
+        { "name": "Sitting", "heightMm": 725 },
+        { "name": "Perching", "heightMm": 950 },
+        { "name": "Standing", "heightMm": 1123.4 }
+      ],
+      "autoMove": [
+        { "name": "Sitting", "enabled": true, "minutes": 30 },
+        { "name": "Standing", "enabled": true, "minutes": 20 }
+      ],
+      "autoOn": true,
+      "autoSlot": "Standing",
+      "autoNextAt": "now+1200000"
+    }
+  },
+  "auto-on-long-name": {
+    "props": {
+      "deskPaired": true,
+      "deskConnected": true,
+      "deskName": "Desk 0936",
+      "heightMm": 1150,
+      "slots": [
+        { "name": "Floor", "heightMm": 650 },
+        { "name": "A name that runs on, on", "heightMm": 725 },
+        { "name": "Sitting tall", "heightMm": 760 },
+        { "name": "Drawing", "heightMm": 840 },
+        { "name": "Perching", "heightMm": 950 },
+        { "name": "Stool", "heightMm": 1010 },
+        { "name": "Standing", "heightMm": 1123.4 },
+        { "name": "Standing in shoes", "heightMm": 1150 },
+        { "name": "Treadmill", "heightMm": 1205 },
+        { "name": "Presenting", "heightMm": 1240 },
+        { "name": "Stretch", "heightMm": 1270 },
+        { "name": "Top", "heightMm": 1270 }
+      ],
+      "autoMove": [
+        { "name": "A name that runs on, on", "enabled": true, "minutes": 45 },
+        { "name": "Standing in shoes", "enabled": true, "minutes": 15 }
+      ],
+      "autoOn": true,
+      "autoSlot": "Standing in shoes",
+      "autoNextAt": "now+5400000"
+    }
+  },
+  "auto-on-right-to-left": {
+    "rightToLeft": true,
+    "props": {
+      "deskPaired": true,
+      "deskConnected": true,
+      "deskName": "Desk 0936",
+      "heightMm": 725,
+      "slots": [
+        { "name": "Sitting", "heightMm": 725 },
+        { "name": "Perching", "heightMm": 950 },
+        { "name": "Standing", "heightMm": 1123.4 }
+      ],
+      "autoMove": [
+        { "name": "Sitting", "enabled": true, "minutes": 30 },
+        { "name": "Standing", "enabled": true, "minutes": 20 }
+      ],
+      "autoOn": true,
+      "autoSlot": "Sitting",
+      "autoNextAt": "now+750000"
+    }
+  },
+  "settings": {
+    "props": {
+      "deskPaired": true,
+      "deskConnected": true,
+      "deskName": "Desk 0936",
+      "heightMm": 1123.4,
+      "slots": [
+        { "name": "Sitting", "heightMm": 725 },
+        { "name": "Perching", "heightMm": 950 },
+        { "name": "Standing", "heightMm": 1123.4 }
+      ],
+      "autoMove": [
+        { "name": "Sitting", "enabled": true, "minutes": 30 },
+        { "name": "Standing", "enabled": true, "minutes": 20 }
+      ],
+      "page": "settings"
+    }
+  },
+  "settings-no-slots": {
+    "props": { "deskPaired": true, "deskConnected": true, "deskName": "Desk 0936", "heightMm": 1123.4, "page": "settings" }
+  },
+  "settings-one-slot": {
+    "props": {
+      "deskPaired": true,
+      "deskConnected": true,
+      "deskName": "Desk 0936",
+      "heightMm": 1123.4,
+      "slots": [{ "name": "Standing", "heightMm": 1123.4 }],
+      "page": "settings"
+    }
+  },
+  "settings-few-checked": {
+    "props": {
+      "deskPaired": true,
+      "deskConnected": true,
+      "deskName": "Desk 0936",
+      "heightMm": 1123.4,
+      "slots": [
+        { "name": "Sitting", "heightMm": 725 },
+        { "name": "Perching", "heightMm": 950 },
+        { "name": "Standing", "heightMm": 1123.4 }
+      ],
+      "autoMove": [
+        { "name": "Perching", "enabled": true, "minutes": 240 },
+        { "name": "Standing", "enabled": false, "minutes": 5 }
+      ],
+      "page": "settings"
+    }
+  },
+  "settings-many": {
+    "props": {
+      "deskPaired": true,
+      "deskConnected": true,
+      "deskName": "Desk 0936",
+      "heightMm": 760,
+      "slots": [
+        { "name": "Floor", "heightMm": 650 },
+        { "name": "Sitting", "heightMm": 725 },
+        { "name": "Sitting tall", "heightMm": 760 },
+        { "name": "Drawing", "heightMm": 840 },
+        { "name": "Perching", "heightMm": 950 },
+        { "name": "Stool", "heightMm": 1010 },
+        { "name": "Standing", "heightMm": 1123.4 },
+        { "name": "Standing in shoes", "heightMm": 1150 },
+        { "name": "Treadmill", "heightMm": 1205 },
+        { "name": "Presenting", "heightMm": 1240 },
+        { "name": "Stretch", "heightMm": 1270 },
+        { "name": "Top", "heightMm": 1270 }
+      ],
+      "autoMove": [
+        { "name": "Sitting", "enabled": true, "minutes": 45 },
+        { "name": "Standing in shoes", "enabled": true, "minutes": 15 }
+      ],
+      "page": "settings"
+    }
+  },
+  "settings-markup": {
+    "props": {
+      "deskPaired": true,
+      "deskConnected": true,
+      "deskName": "Desk 0936",
+      "heightMm": 1123.4,
+      "slots": [
+        { "name": "<b>Sit</b> <img src=\"file:///x.png\"> &amp; a name that runs on", "heightMm": 725 },
+        { "name": "<i>Stand</i>", "heightMm": 1123.4 }
+      ],
+      "autoMove": [{ "name": "<i>Stand</i>", "enabled": true, "minutes": 30 }],
+      "page": "settings"
+    }
+  },
+  "settings-right-to-left": {
+    "rightToLeft": true,
+    "props": {
+      "deskPaired": true,
+      "deskConnected": true,
+      "deskName": "Desk 0936",
+      "heightMm": 1123.4,
+      "slots": [
+        { "name": "Sitting", "heightMm": 725 },
+        { "name": "Perching", "heightMm": 950 },
+        { "name": "Standing", "heightMm": 1123.4 }
+      ],
+      "autoMove": [
+        { "name": "Sitting", "enabled": true, "minutes": 30 },
+        { "name": "Standing", "enabled": true, "minutes": 20 }
+      ],
+      "page": "settings"
+    }
+  },
   "add-form": {
     "props": {
       "deskPaired": true,
@@ -163,6 +368,7 @@
         { "name": "Perching", "heightMm": 950 },
         { "name": "Standing", "heightMm": 1123.4 }
       ],
+      "page": "settings",
       "form": "add"
     }
   },
@@ -177,6 +383,7 @@
         { "name": "Perching", "heightMm": 950 },
         { "name": "Standing", "heightMm": 1123.4 }
       ],
+      "page": "settings",
       "form": "add",
       "formName": "Leaning"
     }
@@ -193,6 +400,7 @@
         { "name": "Perching", "heightMm": 950 },
         { "name": "Standing", "heightMm": 1123.4 }
       ],
+      "page": "settings",
       "form": "add",
       "formName": "Leaning"
     }
@@ -208,6 +416,7 @@
         { "name": "Perching", "heightMm": 950 },
         { "name": "Standing", "heightMm": 1123.4 }
       ],
+      "page": "settings",
       "form": "add",
       "formName": " sitting "
     }
@@ -223,6 +432,7 @@
         { "name": "Perching", "heightMm": 950 },
         { "name": "Standing", "heightMm": 1123.4 }
       ],
+      "page": "settings",
       "form": "add",
       "formName": "A name that runs on and on"
     }
@@ -238,6 +448,7 @@
         { "name": "Perching", "heightMm": 950 },
         { "name": "Standing", "heightMm": 1123.4 }
       ],
+      "page": "settings",
       "form": "edit",
       "formSlot": "Sitting",
       "formName": "Sitting"
@@ -254,6 +465,7 @@
         { "name": "Perching", "heightMm": 950 },
         { "name": "Standing", "heightMm": 1123.4 }
       ],
+      "page": "settings",
       "form": "edit",
       "formSlot": "Sitting",
       "formName": "Standing"
@@ -285,6 +497,7 @@
         { "name": "Perching", "heightMm": 950 },
         { "name": "Standing", "heightMm": 1123.4 }
       ],
+      "page": "settings",
       "form": "edit",
       "formSlot": "Sitting",
       "formName": "Sitting"

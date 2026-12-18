@@ -1,6 +1,6 @@
 # Idasen Kontrol
 
-An Omarchy shell plugin that controls an IKEA Idasen standing desk from the bar. A Desk icon opens a keyboard-driven panel with the Desk's Height in centimetres. From it you move the Desk up and down and send it to Slots, the named Heights you have saved. Slots can also be bound to keys in Hyprland.
+An Omarchy shell plugin that controls an IKEA Idasen standing desk from the bar. A Desk icon opens a keyboard-driven panel with the Desk's Height in centimetres. From it you move the Desk up and down, send it to Slots, the named Heights you have saved, and let Auto move switch it between Slots on a timer. Slots can also be bound to keys in Hyprland.
 
 The plugin reaches the Desk over Bluetooth through a small Python helper that ships with it. Nothing is built or downloaded when it is installed.
 
@@ -62,21 +62,23 @@ One Desk is supported: the first Paired one that advertises the Linak service.
 
 The bar icon is dimmed while the Desk is not connected. Its tooltip shows the Desk's name and Height when connected, and the state otherwise.
 
-In the panel:
+The panel's header shows the Desk's Height, its name and its state. At its end are the switch that connects and disconnects the Desk, and the cog that opens the settings.
 
-- **Up** and **down**: a tap is a Nudge, one small step (about 8 mm on the Desk this was built with). Keeping the control pressed for longer than a quarter of a second is a Hold: the Desk moves until you let go.
+Under the header:
+
 - **Stop** stops the Desk. It is greyed out while the Desk is at rest.
-- **Disconnect** stops the Desk and releases it, for the phone app for instance.
-- A Slot row starts a Glide: the Desk moves on its own to that Height.
+- **Auto** turns Auto move on and off; see [Auto move](#auto-move). Until it is set up, it opens the settings instead.
+- **Up** and **down**: a tap is a Nudge, one small step (about 8 mm on the Desk this was built with). Keeping the control pressed for longer than a quarter of a second is a Hold: the Desk moves until you let go.
+- The Slots, two to a row: pressing one starts a Glide, and the Desk moves on its own to that Height.
 
 | Key | Does |
 |---|---|
 | `↑` or `K`, `↓` or `J` | Nudge on a tap, Hold while kept down |
 | `Space` | Stop |
-| `1`–`9` | Glide to one of the first nine Slots |
+| `1`–`9` | Glide to one of the first nine Slots, lowest first |
 | `Enter` or `Space` | While not connected: the panel's one action, Open Bluetooth or Connect |
 | `Tab`, `Shift+Tab` | The next or previous panel on the bar |
-| `Esc` | Close the panel |
+| `Esc` | Leave the settings, or close the panel |
 
 A Hold lasts only while its key or button is down, and ends when the panel closes or loses the keyboard. A Glide carries on after the panel is closed. Stop, a Nudge, a Hold, another Slot or Disconnect ends it.
 
@@ -86,24 +88,42 @@ A Glide does not outlive the shell. When the shell quits or restarts, the plugin
 
 ### Connection
 
-- The plugin Connects when the shell starts, and again after the connection drops: it retries after 5 seconds, then 15, then every minute.
-- **Disconnect** sticks, across shell restarts and reboots, until you press **Connect**.
-- A disconnect made in Omarchy's Bluetooth panel does not stick: the plugin Connects again. Use the plugin's Disconnect.
-- If something else connects the Desk to the computer after a Disconnect, the panel shows it connected and controls it as usual, but still does not Connect by itself later.
+The switch in the header says whether the plugin keeps the Desk connected.
+
+- While it is on, the plugin Connects when the shell starts, and again after the connection drops: it retries after 5 seconds, then 15, then every minute.
+- Turning it off stops the Desk and releases it, for the phone app for instance. It stays off, across shell restarts and reboots, until you turn it on.
+- A disconnect made in Omarchy's Bluetooth panel does not stick: the plugin Connects again. Use the switch.
+- If something else connects the Desk to the computer while the switch is off, the panel shows it connected and controls it as usual, but still does not Connect by itself later.
 - "Not responding" under the Desk's name means the Desk is connected but the helper could not read it. The plugin keeps trying.
 
 ## Slots
 
-A Slot is a name and a Height. There can be any number of them, and the list starts empty.
+A Slot is a name and a Height. There can be any number of them, and the list starts empty. Slots are added and edited in the settings, which the cog in the header opens in place of the Desk and its controls. The arrow beside the Settings title, or `Esc`, goes back.
 
-- **Add**: move the Desk to the Height you want, press **+**, type a name, press `Enter`. The Slot is saved at the Height the Desk is at, so the Desk has to be at rest.
-- **Edit**: the pencil on a row. Renaming keeps the saved Height. **Use current height** changes the Slot to the Desk's current Height when you save. **Delete** removes it at once, without asking.
+- **Add**: move the Desk to the Height you want, open the settings, press **+**, type a name, press `Enter`. The Slot is saved at the Height the Desk is at, so the Desk has to be at rest. The form shows that Height and the controls that move the Desk, and the arrow keys move it too.
+- **Edit**: press the Slot's row. Renaming keeps the saved Height. **Use current height** changes the Slot to the Desk's current Height when you save. **Delete** removes it at once, without asking.
 - Names are at most 24 characters and unique, ignoring case.
-- The list is ordered by Height, lowest first. The Slot within 5 mm of the Desk's Height is highlighted.
+- The Slots are ordered by Height, lowest first. The Slot within 5 mm of the Desk's Height is highlighted.
 
 The forms are opened with the pointer. In a form `Enter` saves, `Esc` cancels and the arrow keys still move the Desk; `J`, `K`, `Space` and the digits type into the name.
 
-Slots and the Disconnect choice are stored in `${XDG_STATE_HOME:-~/.local/state}/omarchy/saidbenmoumen.idasen-kontrol/state.json`, outside the plugin and the shell's configuration. They survive disabling, updating and removing the plugin. Delete the file after removing the plugin if you want them gone.
+## Auto move
+
+Auto move switches the Desk between Slots on a timer: sitting for 30 minutes, then standing for 20, and round again, for instance.
+
+1. Open the settings with the cog. Under **Auto move**, check the Slots to go between, at least two, and set how long the Desk stays at each with **−** and **+**, from 5 minutes to 4 hours in steps of 5. Changes are saved as you make them.
+2. Back on the first page, press **Auto**. Until two Slots are checked, it opens the settings, which say in red what is missing.
+
+When Auto move starts at a checked Slot, the Desk stays there for that Slot's time first. Anywhere else, it glides to the nearest checked Slot first. After that it glides to the next checked Slot up each time the one before is over, and from the highest back to the lowest. The next Slot and the time left show beside the Slots heading.
+
+- Auto move carries on with the panel closed.
+- Stop, a Nudge or a Hold stops the Desk without turning Auto move off. It moves on when the current time is over.
+- A Glide to a checked Slot, from the panel or a key binding, starts that Slot's time over.
+- Changing the time of the Slot it is at changes the time left. Unchecking a Slot so that fewer than two are left turns it off.
+- It is turned off when the switch is turned off and when the Desk disconnects, and is not taken up again when the Desk comes back. It does not survive a shell restart.
+- When the computer has slept through a switch, the Desk moves within a minute of it waking, if it is still connected.
+
+Slots, Auto move's settings and the switch's position are stored in `${XDG_STATE_HOME:-~/.local/state}/omarchy/saidbenmoumen.idasen-kontrol/state.json`, outside the plugin and the shell's configuration. They survive disabling, updating and removing the plugin. Delete the file after removing the plugin if you want them gone.
 
 A `state.json` that is not valid JSON, after an edit by hand for instance, reads as no Slots. Before the plugin first saves over it, it keeps what the file held beside it as `state.json.corrupt`, replacing any earlier one.
 
@@ -171,7 +191,7 @@ Validate the checkout, not the symlink: `omarchy plugin validate` refuses a path
 tests/run
 ```
 
-runs the Python tests of the helper under `/usr/bin/python3`, the Node tests of the Slot model and of the text the store cleans, and `omarchy plugin validate`. They need neither a Desk nor the two Python packages.
+runs the Python tests of the helper under `/usr/bin/python3`, the Node tests of the Slot model, of Auto move, as a model and as the store runs it on a clock the tests turn, and of the text the store cleans, and `omarchy plugin validate`. They need neither a Desk nor the two Python packages.
 
 ```bash
 tests/look --list
@@ -179,7 +199,7 @@ tests/look --out /tmp/idasen-look
 tests/look --out /tmp/idasen-look missing-binding edit-form-clash
 ```
 
-render the panel's states offscreen, one image each, from `tests/look-states.json`. Nothing appears on screen and no Desk, helper or state file is touched.
+render the panel's states offscreen, one image each, from `tests/look-states.json`. Nothing appears on screen and no Desk, helper or state file is touched. A time in a state is written `"now+<milliseconds>"`.
 
 ```bash
 omarchy agent look plugin . --set deskPaired=true
@@ -191,9 +211,10 @@ render the bar icon in a state. This one opens a small window for a moment.
 ### Where things are
 
 - `Panel.qml`: the bar icon, the panel and the shell commands.
-- `DeskView.qml` and the views beside it: what the panel shows. They take plain properties, which is what `tests/look` renders.
-- `DeskStore.js`, `DeskStoreMember.qml`: one state for every monitor's copy of the icon, the connection rules, the state file and the helper process.
+- `DeskView.qml` and the views beside it: what the panel shows. They take plain properties, which is what `tests/look` renders. `SettingsView.qml` is the settings page.
+- `DeskStore.js`, `DeskStoreMember.qml`: one state for every monitor's copy of the icon, the connection rules, Auto move's timer, the state file and the helper process.
 - `SlotModel.js`: Slot names, order and storage.
+- `AutoMove.js`: Auto move's settings, and which Slot comes next.
 - `helper/`: the Python helper. `desk_session.py` holds the rules of Hold, Nudge and Glide, `desk_codec.py` the bytes, `bluez_link.py` BlueZ.
 - `i18n/en.json`: every string.
 - `GLOSSARY.md`: the words used here and in the code.
@@ -220,8 +241,17 @@ Glides:
 - [ ] A Glide blocked by an obstacle ends as stalled: within about five seconds of the Desk last getting closer to the Slot it is at rest, and the panel no longer says it is gliding or moving.
 - [ ] Restarting the shell during a Hold and during a Glide stops the Desk within about a second, and the Glide is not taken up again.
 
+Auto move:
+
+- [ ] **Auto** with fewer than two Slots checked opens the settings, with the red note under Auto move.
+- [ ] Started at a checked Slot, the Desk stays; started elsewhere, it glides to the nearest checked Slot.
+- [ ] With 5-minute times, the Desk goes to the next Slot when the time is over, with the panel closed, and round again.
+- [ ] The time left beside the Slots heading counts down, and follows a change to the current Slot's time.
+- [ ] Turning the switch off, and cutting the Desk's power, turns Auto move off.
+
 Slots:
 
+- [ ] The cog opens the settings; their back arrow and `Esc` go back, out of a form first; closing the panel leaves the settings.
 - [ ] When a form opens, typing lands in the name field, the arrow keys still move the Desk, and `J`, `K`, `Space` and digits type.
 - [ ] Save is off for a taken or empty name, and while the Desk moves when the Slot is to take the current Height.
 - [ ] A long Slot list scrolls.
@@ -232,7 +262,7 @@ Connection:
 
 - [ ] "Open Bluetooth" opens the Bluetooth panel.
 - [ ] On Connect the Height shows without moving the Desk.
-- [ ] Disconnect sticks across a shell restart, and Connect brings the Desk back.
+- [ ] The switch turned off sticks across a shell restart, and turning it on brings the Desk back.
 - [ ] The Desk reconnects by itself after a drop, such as its power being cut and restored.
 - [ ] No notification appears when the Desk disconnects.
 
