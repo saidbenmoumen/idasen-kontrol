@@ -1,5 +1,2 @@
-node_modules
-*.log
-.next
-app
-dist
+__pycache__/
+*.py[cod]

@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+repo_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+cd "$repo_root"
+shopt -s nullglob
+
+# The helper runs under the system interpreter, so the tests do too.
+python_tests=(tests/test_*.py)
+if (( ${#python_tests[@]} )); then
+  /usr/bin/python3 -m unittest discover -s tests -p 'test_*.py'
+fi
+
+for node_test in tests/test_*.js; do
+  node "$node_test"
+done
+
+omarchy plugin validate "$repo_root"
+echo "tests/run: passed"
